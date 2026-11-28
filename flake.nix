@@ -2,7 +2,7 @@
 # 映像直出：nix build .#qcow2 — 無需安裝器。
 {
   description = "bondi - Speedify bonding gateway VM (noVNC + Tailscale + pi-hole)";
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   outputs = { self, nixpkgs }:
     let
       bondi = nixpkgs.lib.nixosSystem {
