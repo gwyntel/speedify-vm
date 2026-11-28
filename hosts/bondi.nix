@@ -1,0 +1,243 @@
+# bondi：Speedify 併網之關。雙上行（TMO 有線＋手機繫繩）bond 入 speedify0，
+# 專埠之段（192.168.87.0/24）享 DHCP/DNS（pi-hole），v4 皆經隧道；
+# 兼為尾網子網路由；noVNC 遠座；自新而可回。
+{ config, pkgs, lib, ... }:
+{
+  system.stateVersion = "26.05";
+  nixpkgs.config.allowUnfree = true;                       # speedify 閉源
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  networking.hostName = "bondi";
+  time.timeZone = "America/Los_Angeles";
+  i18n.defaultLocale = "en_US.UTF-8";
+  console.keyMap = "us";
+
+  # ── 網：四卡定位，前段勿奪預設路由 ───────────────────────────
+  networking.useNetworkd = true;
+  services.resolved.enable = true;                         # tailscale DNS 之依
+  systemd.network = {
+    enable = true;
+    wait-online = {
+      anyInterface = true;
+      timeout = 30;
+    };
+    networks = {
+      # 治理：靜態 .210，通主局域網
+      "10-mgmt" = {
+        matchConfig.Name = "ens18";
+        address = [ "192.168.86.210/24" ];
+        routes = [{ Destination = "0.0.0.0/0"; Gateway = "192.168.86.1"; }];
+        networkConfig.DHCP = "no";
+        dns = [ "192.168.86.1" ];
+      };
+      # 段：本機為關，pi-hole 居其上
+      "20-segment" = {
+        matchConfig.Name = "ens19";
+        address = [ "192.168.87.1/24" ];
+        networkConfig.DHCP = "no";
+      };
+      # TMO 上行：僅取址，路由盡歸 speedify
+      "30-tmo-wan" = {
+        matchConfig.Name = "ens20";
+        networkConfig.DHCP = "yes";
+        dhcpV4Config = {
+          UseRoutes = false;
+          UseDNS = false;
+        };
+        linkConfig.RequiredForOnline = "no";
+      };
+      # 手機繫繩：熱插拔，隨插隨用
+      "40-tether" = {
+        matchConfig.Driver = "rndis_host cdc_ether cdc_ncm ipheth";
+        networkConfig.DHCP = "yes";
+        dhcpV4Config = {
+          UseRoutes = false;
+          UseDNS = false;
+        };
+        linkConfig.RequiredForOnline = "no";
+      };
+    };
+  };
+
+  boot.kernelModules = [ "tun" "rndis_host" "cdc_ether" "cdc_ncm" "ipheth" ];
+  boot.kernel.sysctl = {
+    "net.ipv4.ip_forward" = 1;
+    "net.ipv6.conf.all.forwarding" = 1;
+  };
+
+  # ── 速網：nixpkgs 之客戶端（非路由版） ──────────────────────
+  services.speedify.enable = true;
+
+  # ── 段之偽裝與轉發；MSS 收束以合隧道之 MTU ──────────────────
+  networking.nat = {
+    enable = true;
+    externalInterface = "speedify0";
+    internalInterfaces = [ "ens19" ];
+    internalIPs = [ "192.168.87.0/24" ];
+    extraCommands = ''
+      # 段亦可達尾網與主局域網
+      iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o tailscale0 -j MASQUERADE
+      iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens18 -j MASQUERADE
+      # 隧道 MTU 小，收束 MSS 以免大封包死
+      iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+    '';
+  };
+
+  networking.firewall = {
+    trustedInterfaces = [ "tailscale0" ];
+    extraForwardRules = ''
+      iifname "ens19" oifname { "speedify0", "tailscale0", "ens18" } accept
+      iifname { "speedify0", "tailscale0", "ens18" } oifname "ens19" ct state established,related accept
+    '';
+    allowedTCPPorts = [ 22 80 53 6080 ];
+    allowedUDPPorts = [ 53 67 ];
+  };
+
+  # ── 尾網：子網路由＋MagicDNS 之受 ───────────────────────────
+  services.tailscale = {
+    enable = true;
+    openFirewall = true;
+    useRoutingFeatures = "server";
+  };
+  # 段達尾網：100.64/10 指往 tailscale0
+  systemd.services.bondi-tailroute = {
+    description = "route tailnet CGNAT range via tailscale0";
+    after = [ "tailscaled.service" ];
+    wants = [ "tailscaled.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      Restart = "on-failure";
+      RestartSec = 15;
+    };
+    script = ''
+      for i in $(seq 1 60); do ip link show tailscale0 >/dev/null 2>&1 && break; sleep 2; done
+      ${pkgs.iproute2}/bin/ip route replace 100.64.0.0/10 dev tailscale0
+    '';
+  };
+
+  # ── 戶籍與名問：pi-hole 居 docker，宿網模 ────────────────────
+  virtualisation.docker = {
+    enable = true;
+    extraOptions = "--iptables=false";   # 勿擾轉發之律
+  };
+  virtualisation.oci-containers.containers.pihole = {
+    image = "docker.io/pihole/pihole:2026.11.0";
+    extraOptions = [ "--network=host" "--cap-add=NET_ADMIN" ];
+    environment = {
+      TZ = "America/Los_Angeles";
+      FTLCONF_dns_upstreams = "100.100.100.100;9.9.9.1;149.112.112.112";  # 尾網 DNS 居首
+      FTLCONF_dns_listeningMode = "ALL";
+      FTLCONF_dhcp_active = "true";
+      FTLCONF_dhcp_start = "192.168.87.100";
+      FTLCONF_dhcp_end = "192.168.87.200";
+      FTLCONF_dhcp_router = "192.168.87.1";
+      FTLCONF_dns_domain_name = "home.arpa";
+    };
+    environmentFiles = [ "/var/lib/bondi/pihole.env" ];   # 口令居此，不入 git
+    volumes = [ "/var/lib/bondi/pihole:/etc/pihole" ];
+    autoStart = true;
+  };
+
+  # 私密與狀態之居
+  systemd.tmpfiles.rules = [
+    "d /var/lib/bondi 0700 root root -"
+    "d /var/lib/bondi/pihole 0755 root root -"
+    "f /var/lib/bondi/pihole.env 0600 root root - FTLCONF_webserver_api_password=bondi-first-login"
+    "f /var/lib/bondi/vnc-password 0600 root root - bondi-first-login"
+  ];
+
+  # ── 遠座：Xvnc + fluxbox + websockify(noVNC)；GUI 後添 ──────
+  fonts.packages = with pkgs; [ dejavu_fonts unifont ];
+  fonts.fontconfig.enable = true;
+
+  systemd.services.bondi-vnc-passwd = {
+    description = "VNC password file from plaintext";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "bondi-xvnc.service" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+    script = ''
+      mkdir -p /var/lib/bondi
+      ${pkgs.tigervnc}/bin/vncpasswd -f < /var/lib/bondi/vnc-password > /var/lib/bondi/vnc-passwd
+      chmod 600 /var/lib/bondi/vnc-passwd
+    '';
+  };
+
+  systemd.services.bondi-xvnc = {
+    description = "Xvnc :1 for noVNC";
+    after = [ "network.target" "bondi-vnc-passwd.service" ];
+    wants = [ "bondi-vnc-passwd.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.tigervnc}/bin/Xvnc :1 -geometry 1440x900 -depth 24 -rfbport 5901 -rfbauth /var/lib/bondi/vnc-passwd -SecurityTypes VncAuth -localhost yes -AlwaysShared";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+  };
+
+  systemd.services.bondi-session = {
+    description = "fluxbox + xterm on :1";
+    after = [ "bondi-xvnc.service" ];
+    requires = [ "bondi-xvnc.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = { Type = "simple"; Restart = "on-failure"; RestartSec = 10; };
+    environment = { DISPLAY = ":1"; };
+    script = ''
+      ${pkgs.fluxbox}/bin/fluxbox &
+      exec ${pkgs.xterm}/bin/xterm -fa Monospace -fs 11
+    '';
+  };
+
+  systemd.services.bondi-novnc = {
+    description = "noVNC web client";
+    after = [ "bondi-xvnc.service" ];
+    requires = [ "bondi-xvnc.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = { Type = "simple"; Restart = "always"; RestartSec = 5; };
+    script = ''
+      ${pkgs.python3Packages.websockify}/bin/websockify --web ${pkgs.novnc}/share/novnc 6080 localhost:5901
+    '';
+  };
+
+  # ── 自新：日取 flake 之新，原子切換；壞則不動 ───────────────
+  system.autoUpgrade = {
+    enable = true;
+    flake = "github:gwyntel/speedify-vm";
+    flags = [ "--print-build-logs" ];
+    dates = "04:30";
+    randomizedDelaySec = "30min";
+    allowReboot = true;
+    rebootWindow = { lower = "04:00"; upper = "06:00"; };
+  };
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 30d";
+  };
+
+  # ── 入與治 ────────────────────────────────────────────────
+  services.openssh = {
+    enable = true;
+    settings.PermitRootLogin = "yes";
+  };
+  users.users.root = {
+    initialPassword = "bondi-first-login";                 # 首登即改
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOqRKSXyPy8JEIlyEPDIdQExv2COkPucnxw8gtAcldGR agent@gwyn.tel"
+    ];
+  };
+  services.qemuGuest.enable = true;
+
+  services.journald.extraConfig = "SystemMaxUse=500M";
+
+  environment.systemPackages = with pkgs; [
+    speedify
+    iproute2 iptables nftables
+    curl wget jq
+    dnsutils tcpdump ethtool
+    git tmux htop
+    xterm fluxbox
+  ];
+}
