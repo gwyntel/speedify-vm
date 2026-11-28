@@ -150,11 +150,8 @@
     '';
   };
 
-  # ── 戶籍與名問：pi-hole 居 docker，宿網模 ────────────────────
-  virtualisation.docker = {
-    enable = true;
-    extraOptions = "--iptables=false";   # 勿擾轉發之律
-  };
+  # ── 戶籍與名問：pi-hole 居 podman（宿網模），司 DHCP 及 DNS ────
+  virtualisation.oci-containers.backend = "podman";
   virtualisation.oci-containers.containers.pihole = {
     image = "docker.io/pihole/pihole:2026.11.0";
     extraOptions = [ "--network=host" "--cap-add=NET_ADMIN" ];
