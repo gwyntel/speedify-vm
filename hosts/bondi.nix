@@ -72,12 +72,14 @@
   networking.nat = {
     enable = true;
     externalInterface = "speedify0";
-    internalInterfaces = [ "ens19" ];
+    internalInterfaces = [ "ens19" "tailscale0" ];   # 段與尾網之流皆出隧道
     internalIPs = [ "192.168.87.0/24" ];
     extraCommands = ''
       # 段亦可達尾網與主局域網
       iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o tailscale0 -j MASQUERADE
       iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens18 -j MASQUERADE
+      # 出口節點：speedify 失效時，尾網之流亦經主局域網偽裝
+      iptables -t nat -A POSTROUTING -s 100.64.0.0/10 -o ens18 -j MASQUERADE
       # 隧道 MTU 小，收束 MSS 以免大封包死
       iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
     '';
@@ -88,6 +90,9 @@
     extraForwardRules = ''
       iifname "ens19" oifname { "speedify0", "tailscale0", "ens18" } accept
       iifname { "speedify0", "tailscale0", "ens18" } oifname "ens19" ct state established,related accept
+      # 出口節點之前轉：尾網之流出隧道（或退路主局域網）
+      iifname "tailscale0" oifname { "speedify0", "ens18" } accept
+      iifname { "speedify0", "ens18" } oifname "tailscale0" ct state established,related accept
     '';
     allowedTCPPorts = [ 22 80 53 6080 ];
     allowedUDPPorts = [ 53 67 ];
@@ -97,7 +102,12 @@
   services.tailscale = {
     enable = true;
     openFirewall = true;
-    useRoutingFeatures = "server";
+    useRoutingFeatures = "server";                  # 兼為子網路由與出口之節點
+    authKeyFile = "/var/lib/bondi/ts-authkey";      # 運行時寫入，不入 git
+    extraSetFlags = [
+      "--advertise-routes=192.168.87.0/24"          # 段為尾網子網
+      "--advertise-exit-node"                       # 亦為出口節點
+    ];
   };
   # 段達尾網：100.64/10 指往 tailscale0
   systemd.services.bondi-tailroute = {
