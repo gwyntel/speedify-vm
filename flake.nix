@@ -7,7 +7,8 @@
     let
       bondi = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ ./hosts/bondi.nix ];
+        modules = [ ./hosts/bondi.nix ]
+          ++ nixpkgs.lib.optional (builtins.pathExists ./hosts/secret.nix) ./hosts/secret.nix;
       };
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
     in {

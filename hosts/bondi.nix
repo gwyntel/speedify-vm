@@ -255,7 +255,10 @@
   users.users.root = {
     initialPassword = "bondi-first-login";                 # 首登即改
     openssh.authorizedKeys.keys = [
+      # 吾機（CT102）所信之諸鑰
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOqRKSXyPy8JEIlyEPDIdQExv2COkPucnxw8gtAcldGR agent@gwyn.tel"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJyUZX1LpBN1KQ9nYuEVRBB32vEhVIlTjVuO/t8Be0f7 ssh@gwyn.tel"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDXNGwO+qpXUgKzMnhwW2SHnp2g87ui3mcC/XzRemjRk hatch"
     ];
   };
   services.qemuGuest.enable = true;

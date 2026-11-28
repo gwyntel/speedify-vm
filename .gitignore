@@ -1,0 +1,5 @@
+# 機密不入庫
+hosts/ts-authkey
+hosts/secret.nix
+*.deb
+result
