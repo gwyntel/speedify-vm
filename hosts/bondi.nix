@@ -7,6 +7,19 @@
   nixpkgs.config.allowUnfree = true;                       # speedify 閉源
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  # speedify 上游已刪舊版（16.7.0 之 deb 返 403）；釘當前 17.3.0，雜湊親驗三處相同
+  nixpkgs.overlays = [
+    (final: prev: {
+      speedify = prev.speedify.overrideAttrs (_: {
+        version = "17.3.0-12956";
+        src = final.fetchurl {
+          url = "https://apt.connectify.me/pool/main/s/speedify/speedify_17.3.0-12956_amd64.deb";
+          hash = "sha256-lD61i3l4lxTUvTTehIBo/yHPgAUDSudzbkJHmDQSKqs=";
+        };
+      });
+    })
+  ];
+
   # 根與啟動：virtio 磁碟為 /dev/vda，映像與重建皆同
   fileSystems."/" = {
     device = "/dev/disk/by-label/nixos";
