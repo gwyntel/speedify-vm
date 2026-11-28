@@ -7,6 +7,16 @@
   nixpkgs.config.allowUnfree = true;                       # speedify 閉源
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  # 根與啟動：virtio 磁碟為 /dev/vda，映像與重建皆同
+  fileSystems."/" = {
+    device = "/dev/disk/by-label/nixos";
+    fsType = "ext4";
+  };
+  boot.loader.grub = {
+    enable = true;
+    device = "/dev/vda";
+  };
+
   networking.hostName = "bondi";
   time.timeZone = "America/Los_Angeles";
   i18n.defaultLocale = "en_US.UTF-8";
