@@ -1,0 +1,49 @@
+# bondi — Speedify 併網關（NixOS VM，pve）
+
+NixOS VM（ID 110）於 prod pve。雙上行（T-Mobile F5688W 有線＋手機 USB 繫繩）經 Speedify 客戶端
+bond 入 `speedify0`；專埠段 `192.168.87.0/24` 由 pi-hole 供 DHCP/DNS；兼為 Tailscale 子網路由與
+出口節點；noVNC 遠座；`system.autoUpgrade` 日新而可回。
+
+```
+網卡     VM 名    橋       用途
+net0     ens18    vmbr0    治理 192.168.86.210/24（gw .86.1）
+net1     ens19    vmbr9    段 192.168.87.1/24（enp4s0 專埠）
+net2     ens20    vmbr101  TMO 上行（eno1，F5688W LAN，DHCP 僅取址）
+usb      usb*/enx* —        手機繫繩（qm --usb0 直通，DHCP 僅取址）
+```
+
+## 建置與部署
+
+```bash
+# 建映像（任一有 nix 之機）
+nix build .#qcow2 -o result
+# pve 上匯入
+qm importdisk 110 result/nixos.qcow2 local-lvm
+qm set 110 --virtio0 local-lvm:vm-110-disk-0 --boot order=virtio0
+qm start 110
+```
+
+## 機密（皆不入 git，居 /var/lib/bondi/）
+
+| 檔 | 用途 | 首設 |
+|---|---|---|
+| `pihole.env` | pi-hole 網頁口令（FTLCONF_webserver_api_password=…） | 已置預設，宜改 |
+| `vnc-password` | noVNC 之 VNC 口令（明文，root 600） | 已置預設，宜改 |
+| `ts-authkey` | Tailscale 授權鑰（preauthorized） | 運行時寫入 |
+
+改口令後：`systemctl restart bondi-vnc-passwd bondi-xvnc`（VNC）、
+`virtualisation-oci-containers-pihole` 重啟（pi-hole）。
+
+## 常用
+
+```bash
+speedify_cli state; speedify_cli show adapters; speedify_cli stats 3
+speedify_cli adapters priority <id> backup        # 手機僅作備援
+tailscale status
+nixos-rebuild switch --flake github:gwyntel/speedify-vm   # 手動更新
+nixos-rebuild switch --rollback                            # 回前一版
+```
+
+## 段之退路
+
+speedify 未連時，段流依預設路由經 ens18 偽裝出主局域網（分段不失聯）。
