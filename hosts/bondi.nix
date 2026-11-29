@@ -37,7 +37,11 @@
 
   # ── 網：四卡定位，前段勿奪預設路由 ───────────────────────────
   networking.useNetworkd = true;
-  services.resolved.enable = true;                         # tailscale DNS 之依
+  # resolved 仍為尾網 DNS 之依，唯其 stub 佔 :53，pi-hole 因而不能啟 DNS；故止 stub
+  services.resolved = {
+    enable = true;
+    settings.Resolve.DNSStubListener = "no";
+  };
   systemd.network = {
     enable = true;
     wait-online = {
