@@ -131,14 +131,14 @@ in
   networking.firewall = {
     trustedInterfaces = [ "tailscale0" "veth-wan" ];
     extraForwardRules = ''
-      iifname "ens19" oifname { "speedify0", "tailscale0", "ens18" } accept
-      iifname { "speedify0", "tailscale0", "ens18" } oifname "ens19" ct state established,related accept
+      iifname "ens19" oifname { "connectify0", "ens18", "ens20", "tailscale0" } accept
+      iifname { "connectify0", "ens18", "ens20", "tailscale0" } oifname "ens19" ct state established,related accept
       # 出口節點之前轉：尾網之流出隧道（或退路主局域網）
-      iifname "tailscale0" oifname { "speedify0", "ens18" } accept
-      iifname { "speedify0", "ens18" } oifname "tailscale0" ct state established,related accept
-      # 次尾網之起初出路（control/DERP），隧成後改由隧道
-      iifname "veth-wan" oifname "ens18" accept
-      iifname "ens18" oifname "veth-wan" ct state established,related accept
+      iifname "tailscale0" oifname { "connectify0", "ens18", "ens20" } accept
+      iifname { "connectify0", "ens18", "ens20" } oifname "tailscale0" ct state established,related accept
+      # 次尾網之底層：隧之封包經 ens18 或 ens20 而出
+      iifname "veth-wan" oifname { "ens18", "ens20" } accept
+      iifname { "ens18", "ens20" } oifname "veth-wan" ct state established,related accept
     '';
     allowedTCPPorts = [ 22 80 53 6080 ];
     allowedUDPPorts = [ 53 67 ];
@@ -380,6 +380,23 @@ in
     script = ''
       ${pkgs.python3Packages.websockify}/bin/websockify --web ${pkgs.novnc}/share/webapps/novnc 127.0.0.1:6080 localhost:5901
     '';
+  };
+
+  # speedify 重連時重寫 ip rule，吾等之例外規則常被掃去；此守每三十秒復之
+  systemd.services.bondi-tsx-ruleguard = {
+    description = "keep the exit-node routing exceptions alive across speedify reconnects";
+    serviceConfig = { Type = "oneshot"; };
+    path = [ pkgs.iproute2 pkgs.gnugrep pkgs.coreutils ];
+    script = ''
+      ip rule show | grep -q "iif veth-wan lookup main" || ip rule add iif veth-wan table main priority 890
+      ip rule show | grep -q "fwmark 0x1337 lookup main" || ip rule add fwmark 0x1337 table main priority 900
+      iptables -t nat -C POSTROUTING -s 10.99.0.0/30 -o ens20 -j MASQUERADE 2>/dev/null ||
+        iptables -t nat -A POSTROUTING -s 10.99.0.0/30 -o ens20 -j MASQUERADE
+    '';
+  };
+  systemd.timers.bondi-tsx-ruleguard = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "30s"; OnUnitActiveSec = "30s"; };
   };
 
   # 遠座外達：唯 tailnet 之 HTTPS，徑為 /novnc（websockify 只聽迴環）
