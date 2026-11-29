@@ -63,7 +63,7 @@ in
       # 段：本機為關，pi-hole 居其上
       "20-segment" = {
         matchConfig.Name = "ens19";
-        # ULA：以授 v6 之 DNS；然上游無 v6，故 ra-param 之 lifetime 為 0，不宣預設路由
+        # ULA：以授 v6 之 DNS 與段之 v6 源；v6 出網則假道 ens20 之 TMO 上行（NAT66）
         address = [ "192.168.87.1/24" "fd00:87::1/64" ];
         networkConfig.DHCP = "no";
       };
@@ -118,14 +118,22 @@ in
     internalInterfaces = [ "ens19" "tailscale0" ];   # 段與尾網之流皆出隧道
     internalIPs = [ "192.168.87.0/24" ];
     extraCommands = ''
-      # 段亦可達尾網與主局域網
-      iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o tailscale0 -j MASQUERADE
-      iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens18 -j MASQUERADE
-      iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens20 -j MASQUERADE
+      # 註：-C 而後 -A，免防火牆重啟而疊加同則
+      iptables -t nat -C POSTROUTING -s 192.168.87.0/24 -o tailscale0 -j MASQUERADE 2>/dev/null ||
+        iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o tailscale0 -j MASQUERADE
+      iptables -t nat -C POSTROUTING -s 192.168.87.0/24 -o ens18 -j MASQUERADE 2>/dev/null ||
+        iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens18 -j MASQUERADE
+      iptables -t nat -C POSTROUTING -s 192.168.87.0/24 -o ens20 -j MASQUERADE 2>/dev/null ||
+        iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens20 -j MASQUERADE
+      # v6：speedify 之隧不通 v6，故段之 v6 直出 TMO 上行而 NAT66
+      ip6tables -t nat -C POSTROUTING -s fd00:87::/64 -o ens20 -j MASQUERADE 2>/dev/null ||
+        ip6tables -t nat -A POSTROUTING -s fd00:87::/64 -o ens20 -j MASQUERADE
       # 出口節點：speedify 失效時，尾網之流亦經主局域網偽裝
-      iptables -t nat -A POSTROUTING -s 100.64.0.0/10 -o ens18 -j MASQUERADE
+      iptables -t nat -C POSTROUTING -s 100.64.0.0/10 -o ens18 -j MASQUERADE 2>/dev/null ||
+        iptables -t nat -A POSTROUTING -s 100.64.0.0/10 -o ens18 -j MASQUERADE
       # 隧道 MTU 小，收束 MSS 以免大封包死
-      iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+      iptables -t mangle -C FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null ||
+        iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
     '';
   };
 
@@ -171,6 +179,23 @@ in
     '';
   };
 
+  # connectify0 之 v6 預設（metric 1）奪路而隧不通 v6；故禁其 v6，使 v6 歸 ens20 之 RA
+  systemd.services.bondi-v6fix = {
+    description = "disable IPv6 on the speedify tun so IPv6 uses the T-Mobile uplink";
+    serviceConfig = { Type = "oneshot"; };
+    path = with pkgs; [ iproute2 procps gnugrep coreutils ];
+    script = ''
+      if ip link show connectify0 >/dev/null 2>&1; then
+        cur=$(sysctl -n net.ipv6.conf.connectify0.disable_ipv6 2>/dev/null || echo 1)
+        [ "$cur" = "1" ] || sysctl -q -w net.ipv6.conf.connectify0.disable_ipv6=1
+      fi
+    '';
+  };
+  systemd.timers.bondi-v6fix = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "30s"; OnUnitActiveSec = "30s"; Unit = "bondi-v6fix.service"; };
+  };
+
   # ── 戶籍與名問：pi-hole 居 podman（宿網模），司 DHCP 及 DNS ────
   virtualisation.oci-containers.backend = "podman";
   virtualisation.oci-containers.containers.pihole = {
@@ -183,7 +208,7 @@ in
       FTLCONF_dns_upstreams = "9.9.9.11;149.112.112.11;2620:fe::11;2620:fe::fe:11";
       # 尾網名歸 MagicDNS；宿網只供 DNS 而不供 DHCP（dnsmasq 之 no-dhcp-interface）
       # 段則以 DHCP 授本機為 DNS：v4 192.168.87.1（v6 由 FTL 之 [::] 自取本位址）
-      # ra-param 之 lifetime 為 0：宣前綴而不宣預設路由（上游無 v6，免客戶誤投）
+      # ra-param 之 lifetime 1800：既 NAT66 於 TMO 上行，乃宣本機為 v6 之閘
       # 註：此值須為真換行；若作 \\n 字面，則 dnsmasq 視為一行而不解
       FTLCONF_misc_dnsmasq_lines = ''
         server=/nebulosa-bass.ts.net/100.100.100.100
@@ -191,7 +216,7 @@ in
         dhcp-option=option:dns-server,192.168.87.1
         dhcp-range=fd00:87::,ra-names,ra-stateless,64
         no-dhcp-interface=ens20
-        ra-param=ens19,600,0
+        ra-param=ens19,600,1800
       '';
       FTLCONF_dns_listeningMode = "ALL";
       FTLCONF_dhcp_active = "true";
