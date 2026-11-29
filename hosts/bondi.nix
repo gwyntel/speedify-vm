@@ -182,9 +182,15 @@ in
       # 上游：Quad9 ECS 濾（9.9.9.11 / 2620:fe::11 等），改由 ECS 得就近之答
       FTLCONF_dns_upstreams = "9.9.9.11;149.112.112.11;2620:fe::11;2620:fe::fe:11";
       # 尾網名歸 MagicDNS；宿網只供 DNS 而不供 DHCP（dnsmasq 之 no-dhcp-interface）
-      # 段則以 DHCP 授本機為 DNS：v4 192.168.87.1，v6 fd00:87::1
+      # 段則以 DHCP 授本機為 DNS：v4 192.168.87.1（v6 由 FTL 之 [::] 自取本位址）
       # ra-param 之 lifetime 為 0：宣前綴而不宣預設路由（上游無 v6，免客戶誤投）
-      FTLCONF_misc_dnsmasq_lines = "server=/nebulosa-bass.ts.net/100.100.100.100\\nno-dhcp-interface=ens18\\ndhcp-option=option:dns-server,192.168.87.1\\ndhcp-option=option6:dns-server,[fd00:87::1]\\nra-param=ens19,600,0";
+      # 註：此值須為真換行；若作 \\n 字面，則 dnsmasq 視為一行而不解
+      FTLCONF_misc_dnsmasq_lines = ''
+        server=/nebulosa-bass.ts.net/100.100.100.100
+        no-dhcp-interface=ens18
+        dhcp-option=option:dns-server,192.168.87.1
+        ra-param=ens19,600,0
+      '';
       FTLCONF_dns_listeningMode = "ALL";
       FTLCONF_dhcp_active = "true";
       # v6 之授（SLAAC + DHCPv6），與 v4 並行
