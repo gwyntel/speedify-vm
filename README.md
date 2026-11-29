@@ -71,3 +71,12 @@ Moving parts, all in hosts/bondi.nix:
 
 Verification: `curl --interface veth-wan https://ifconfig.me` must return the
 exit node's egress address, not the household WAN address.
+
+## Phone USB tether
+
+The Pixel passes through to VM 110 with `qm set 110 --usb0 host=18d1:4eeb` (vendor:product).
+It appears as a `cdc_ncm` interface (`ens27u1`), matched declaratively by driver in
+`40-tether`, and takes a routable DHCP lease with `RouteMetric = 2048` so it never
+steals the default route but still exposes a gateway — without one Speedify marks an
+adapter `Ignored` instead of bonding it. Bound traffic check:
+`curl --interface ens27u1 https://ifconfig.me` must return the phone's cellular address.
