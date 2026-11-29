@@ -171,7 +171,7 @@
       TZ = "America/Los_Angeles";
       # 外名由家關；尾網名以條件轉發付之 MagicDNS
       FTLCONF_dns_upstreams = "192.168.86.1;9.9.9.1";
-      FTLCONF_misc_dnsmasqLines = "server=/nebulosa-bass.ts.net/100.100.100.100";
+      FTLCONF_misc_dnsmasq_lines = "server=/nebulosa-bass.ts.net/100.100.100.100";
       FTLCONF_dns_listeningMode = "ALL";
       FTLCONF_dhcp_active = "true";
       FTLCONF_dhcp_start = "192.168.87.100";
