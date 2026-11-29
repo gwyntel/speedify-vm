@@ -378,7 +378,22 @@ in
     serviceConfig = { Type = "simple"; Restart = "always"; RestartSec = 5; };
     # 此包之網頁根在 share/webapps/novnc，非 share/novnc
     script = ''
-      ${pkgs.python3Packages.websockify}/bin/websockify --web ${pkgs.novnc}/share/webapps/novnc 6080 localhost:5901
+      ${pkgs.python3Packages.websockify}/bin/websockify --web ${pkgs.novnc}/share/webapps/novnc 127.0.0.1:6080 localhost:5901
+    '';
+  };
+
+  # 遠座外達：唯 tailnet 之 HTTPS，徑為 /novnc（websockify 只聽迴環）
+  systemd.services.bondi-tailserve = {
+    description = "publish noVNC on the tailnet at /novnc";
+    after = [ "tailscaled.service" "bondi-novnc.service" ];
+    requires = [ "bondi-novnc.service" ];
+    wants = [ "tailscaled.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; };
+    path = [ pkgs.tailscale pkgs.coreutils ];
+    script = ''
+      for i in $(seq 1 30); do [ -S /run/tailscale/tailscaled.sock ] && break; sleep 2; done
+      tailscale serve --bg --https=443 --set-path=/novnc http://127.0.0.1:6080
     '';
   };
 
