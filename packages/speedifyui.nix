@@ -4,7 +4,7 @@
 , dpkg
 , fetchurl
 , autoPatchelfHook
-, wrapGAppsHook3
+, makeWrapper
 , libgcc
 , webkitgtk_6_0
 , libnotify
@@ -20,7 +20,7 @@ stdenv.mkDerivation {
     hash = "sha256-VlJ4KzkV9ptCSyxMtRY8+WW6I/KvMC2jHBK29JaMyiA=";
   };
 
-  nativeBuildInputs = [ dpkg autoPatchelfHook wrapGAppsHook3 ];
+  nativeBuildInputs = [ dpkg autoPatchelfHook makeWrapper ];
   buildInputs = [
     libgcc
     webkitgtk_6_0
@@ -32,18 +32,14 @@ stdenv.mkDerivation {
   # 官方 speedify_ui 腳本倚 ldconfig 與 /usr 路徑，NixOS 不宜；改直呼 webkit60 之殼
   installPhase = ''
     runHook preInstall
-    mkdir -p $out
-    cp -r usr/share $out/share
-    mkdir -p $out/bin
-    ln -s $out/share/speedifyui/speedify_ui_webkit60 $out/bin/speedifyui
+    mkdir -p $out/share $out/bin
+    cp -r usr/share/* $out/share/
+    makeWrapper $out/share/speedifyui/speedify_ui_webkit60 $out/bin/speedifyui \
+      --set WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS 1 \
+      --set WEBKIT_DISABLE_COMPOSITING_MODE 1 \
+      --prefix GIO_EXTRA_MODULES : "${glib-networking}/lib/gio/modules" \
+      --prefix XDG_DATA_DIRS : "$out/share:${gsettings-desktop-schemas}/share/gsettings-schemas/${gsettings-desktop-schemas.name}"
     runHook postInstall
-  '';
-
-  preFixup = ''
-    makeWrapperArgs+=(
-      "--set WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS 1"
-      "--set WEBKIT_DISABLE_COMPOSITING_MODE 1"
-    )
   '';
 
   meta = with lib; {

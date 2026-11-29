@@ -2,6 +2,9 @@
 # 專埠之段（192.168.87.0/24）享 DHCP/DNS（pi-hole），v4 皆經隧道；
 # 兼為尾網子網路由；noVNC 遠座；自新而可回。
 { config, pkgs, lib, ... }:
+let
+  speedifyui = pkgs.callPackage ../packages/speedifyui.nix { };
+in
 {
   system.stateVersion = "26.05";
   nixpkgs.config.allowUnfree = true;                       # speedify 閉源
@@ -222,7 +225,7 @@
   };
 
   systemd.services.bondi-session = {
-    description = "fluxbox + xterm on :1";
+    description = "fluxbox + speedifyui on :1";
     after = [ "bondi-xvnc.service" ];
     requires = [ "bondi-xvnc.service" ];
     wantedBy = [ "multi-user.target" ];
@@ -230,7 +233,8 @@
     environment = { DISPLAY = ":1"; };
     script = ''
       ${pkgs.fluxbox}/bin/fluxbox &
-      exec ${pkgs.xterm}/bin/xterm -fa Monospace -fs 11
+      sleep 2
+      ${speedifyui}/bin/speedifyui || exec ${pkgs.xterm}/bin/xterm -fa Monospace -fs 11
     '';
   };
 
