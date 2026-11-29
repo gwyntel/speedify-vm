@@ -169,7 +169,9 @@
     extraOptions = [ "--network=host" "--cap-add=NET_ADMIN" "--cap-add=NET_RAW" ];
     environment = {
       TZ = "America/Los_Angeles";
-      FTLCONF_dns_upstreams = "100.100.100.100;192.168.86.1;9.9.9.1";  # 尾網 DNS 居首，家關次之（公網 53 多被阻）
+      # 外名由家關；尾網名以條件轉發付之 MagicDNS
+      FTLCONF_dns_upstreams = "192.168.86.1;9.9.9.1";
+      FTLCONF_misc_dnsmasqLines = "server=/nebulosa-bass.ts.net/100.100.100.100";
       FTLCONF_dns_listeningMode = "ALL";
       FTLCONF_dhcp_active = "true";
       FTLCONF_dhcp_start = "192.168.87.100";
