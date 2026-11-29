@@ -63,7 +63,7 @@ in
       # 段：本機為關，pi-hole 居其上
       "20-segment" = {
         matchConfig.Name = "ens19";
-        # ULA：以授 v6 之 DNS 與段之 v6 源；v6 出網則假道 ens20 之 TMO 上行（NAT66）
+        # ULA：惟授本地 v6 之 DNS；v6 不出網（speedify 不載 v6，故不以他路代之）
         address = [ "192.168.87.1/24" "fd00:87::1/64" ];
         networkConfig.DHCP = "no";
       };
@@ -71,6 +71,8 @@ in
       "30-tmo-wan" = {
         matchConfig.Name = "ens20";
         networkConfig.DHCP = "yes";
+        # 不納 v6 之 RA：v6 不由 TMO 直出而越速網
+        ipv6AcceptRA = false;
         dhcpV4Config = {
           UseRoutes = true;
           RouteMetric = 100;
@@ -125,9 +127,7 @@ in
         iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens18 -j MASQUERADE
       iptables -t nat -C POSTROUTING -s 192.168.87.0/24 -o ens20 -j MASQUERADE 2>/dev/null ||
         iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens20 -j MASQUERADE
-      # v6：speedify 之隧不通 v6，故段之 v6 直出 TMO 上行而 NAT66
-      ip6tables -t nat -C POSTROUTING -s fd00:87::/64 -o ens20 -j MASQUERADE 2>/dev/null ||
-        ip6tables -t nat -A POSTROUTING -s fd00:87::/64 -o ens20 -j MASQUERADE
+      # v6 不出網：speedify 之客戶端不載 v6，故段之 v6 止於本機，不設 NAT66
       # 出口節點：speedify 失效時，尾網之流亦經主局域網偽裝
       iptables -t nat -C POSTROUTING -s 100.64.0.0/10 -o ens18 -j MASQUERADE 2>/dev/null ||
         iptables -t nat -A POSTROUTING -s 100.64.0.0/10 -o ens18 -j MASQUERADE
@@ -179,7 +179,7 @@ in
     '';
   };
 
-  # connectify0 之 v6 預設（metric 1）奪路而隧不通 v6；故禁其 v6，使 v6 歸 ens20 之 RA
+  # speedify 之客戶端不載 v6；禁 connectify0 之 v6，免其 metric 1 之預設黑洞
   systemd.services.bondi-v6fix = {
     description = "disable IPv6 on the speedify tun so IPv6 uses the T-Mobile uplink";
     serviceConfig = { Type = "oneshot"; };
@@ -204,11 +204,11 @@ in
     extraOptions = [ "--network=host" "--cap-add=NET_ADMIN" "--cap-add=NET_RAW" ];
     environment = {
       TZ = "America/Los_Angeles";
-      # 上游：Quad9 ECS 濾（9.9.9.11 / 2620:fe::11 等），改由 ECS 得就近之答
-      FTLCONF_dns_upstreams = "9.9.9.11;149.112.112.11;2620:fe::11;2620:fe::fe:11";
+      # 上游：Quad9 ECS 濾，惟 v4（v6 之轉發無路，故不列）
+      FTLCONF_dns_upstreams = "9.9.9.11;149.112.112.11";
       # 尾網名歸 MagicDNS；宿網只供 DNS 而不供 DHCP（dnsmasq 之 no-dhcp-interface）
       # 段則以 DHCP 授本機為 DNS：v4 192.168.87.1（v6 由 FTL 之 [::] 自取本位址）
-      # ra-param 之 lifetime 1800：既 NAT66 於 TMO 上行，乃宣本機為 v6 之閘
+      # ra-param 之 lifetime 0：宣前綴而不宣預設路由（v6 惟本地，免客戶誤投）
       # 註：此值須為真換行；若作 \\n 字面，則 dnsmasq 視為一行而不解
       FTLCONF_misc_dnsmasq_lines = ''
         server=/nebulosa-bass.ts.net/100.100.100.100
@@ -216,7 +216,7 @@ in
         dhcp-option=option:dns-server,192.168.87.1
         dhcp-range=fd00:87::,ra-names,ra-stateless,64
         no-dhcp-interface=ens20
-        ra-param=ens19,600,1800
+        ra-param=ens19,600,0
       '';
       FTLCONF_dns_listeningMode = "ALL";
       FTLCONF_dhcp_active = "true";
