@@ -180,8 +180,12 @@ in
     path = [ pkgs.iproute2 pkgs.procps pkgs.iptables ];
     script = ''
       ip netns add tsx 2>/dev/null || true
-      ip link show veth-wan >/dev/null 2>&1 || ip link add veth-wan type veth peer name veth-tsx
-      ip link show veth-tsx >/dev/null 2>&1 && ip link set veth-tsx netns tsx 2>/dev/null || true
+      # 有一端缺則全拆重建，免半存之態
+      if ! ip link show veth-wan >/dev/null 2>&1 || ! { ip link show veth-tsx >/dev/null 2>&1 || ip -n tsx link show veth-tsx >/dev/null 2>&1; }; then
+        ip link del veth-wan 2>/dev/null || true
+        ip link add veth-wan type veth peer name veth-tsx
+      fi
+      ip link show veth-tsx >/dev/null 2>&1 && ip link set veth-tsx netns tsx || true
       ip addr replace 10.99.0.1/30 dev veth-wan
       ip link set veth-wan up
       ip -n tsx addr replace 10.99.0.2/30 dev veth-tsx
