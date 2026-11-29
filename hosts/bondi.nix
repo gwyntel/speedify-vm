@@ -200,12 +200,15 @@ in
       ip rule add oif veth-wan table 100 2>/dev/null || true
       ip rule add from 10.99.0.1 table 100 2>/dev/null || true
       ip route replace default via 10.99.0.2 dev veth-wan table 100
+      # 主表亦置低優先（metric 高）之預設路：speedify 賴此認其為廣域網，否則標為 Ignored
+      ip route replace default via 10.99.0.2 dev veth-wan metric 1000
     '';
     postStop = ''
       iptables -t nat -D POSTROUTING -s 10.99.0.0/30 -o ens18 -j MASQUERADE 2>/dev/null || true
       ip rule del oif veth-wan table 100 2>/dev/null || true
       ip rule del from 10.99.0.1 table 100 2>/dev/null || true
       ip route flush table 100 2>/dev/null || true
+      ip route del default via 10.99.0.2 dev veth-wan metric 1000 2>/dev/null || true
       ip netns del tsx 2>/dev/null || true
     '';
   };
