@@ -120,6 +120,7 @@ in
       # 段亦可達尾網與主局域網
       iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o tailscale0 -j MASQUERADE
       iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens18 -j MASQUERADE
+      iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens20 -j MASQUERADE
       # 出口節點：speedify 失效時，尾網之流亦經主局域網偽裝
       iptables -t nat -A POSTROUTING -s 100.64.0.0/10 -o ens18 -j MASQUERADE
       # 隧道 MTU 小，收束 MSS 以免大封包死
