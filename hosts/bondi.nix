@@ -132,6 +132,9 @@ in
       # 出口節點之前轉：尾網之流出隧道（或退路主局域網）
       iifname "tailscale0" oifname { "speedify0", "ens18" } accept
       iifname { "speedify0", "ens18" } oifname "tailscale0" ct state established,related accept
+      # 次尾網之起初出路（control/DERP），隧成後改由隧道
+      iifname "veth-wan" oifname "ens18" accept
+      iifname "ens18" oifname "veth-wan" ct state established,related accept
     '';
     allowedTCPPorts = [ 22 80 53 6080 ];
     allowedUDPPorts = [ 53 67 ];
@@ -186,12 +189,16 @@ in
       ip -n tsx link set lo up
       ip netns exec tsx sysctl -qw net.ipv4.ip_forward=1
       ip netns exec tsx sysctl -qw net.ipv6.conf.all.forwarding=1
+      # namespace 之起初出路（control/DERP 之需）：主機為其偽裝出 ens18；隧成後自走隧道
+      iptables -t nat -C POSTROUTING -s 10.99.0.0/30 -o ens18 -j MASQUERADE 2>/dev/null ||
+        iptables -t nat -A POSTROUTING -s 10.99.0.0/30 -o ens18 -j MASQUERADE
       # 出 veth-wan 者、或源自其址者，皆入 namespace（主表不動）
       ip rule add oif veth-wan table 100 2>/dev/null || true
       ip rule add from 10.99.0.1 table 100 2>/dev/null || true
       ip route replace default via 10.99.0.2 dev veth-wan table 100
     '';
     postStop = ''
+      iptables -t nat -D POSTROUTING -s 10.99.0.0/30 -o ens18 -j MASQUERADE 2>/dev/null || true
       ip rule del oif veth-wan table 100 2>/dev/null || true
       ip rule del from 10.99.0.1 table 100 2>/dev/null || true
       ip route flush table 100 2>/dev/null || true
@@ -225,8 +232,8 @@ in
     serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; };
     path = [ pkgs.iproute2 pkgs.tailscale pkgs.coreutils ];
     script = ''
-      for i in $(seq 1 30); do [ -S /run/tailscale-x/tailscaled.sock ] && break; sleep 1; done
-      ip netns exec tsx tailscale --socket=/run/tailscale-x/tailscaled.sock up \
+      for i in $(seq 1 20); do [ -S /run/tailscale-x/tailscaled.sock ] && break; sleep 1; done
+      timeout 90 ip netns exec tsx tailscale --socket=/run/tailscale-x/tailscaled.sock up \
         --auth-key=file:/var/lib/bondi/ts-authkey-x \
         --hostname=bondi-x \
         --exit-node=${tsExitNode} \
