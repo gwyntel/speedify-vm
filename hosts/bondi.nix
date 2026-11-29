@@ -4,8 +4,6 @@
 { config, pkgs, lib, ... }:
 let
   speedifyui = pkgs.callPackage ../packages/speedifyui.nix { };
-  # 出口節點：用 pixel-8a（安卓，cellular 為他路）；kreature 為 iOS 而未供出口
-  tsExitNode = "100.98.248.46";
 in
 {
   system.stateVersion = "26.05";
@@ -129,16 +127,13 @@ in
   };
 
   networking.firewall = {
-    trustedInterfaces = [ "tailscale0" "veth-wan" ];
+    trustedInterfaces = [ "tailscale0" ];
     extraForwardRules = ''
       iifname "ens19" oifname { "connectify0", "ens18", "ens20", "tailscale0" } accept
       iifname { "connectify0", "ens18", "ens20", "tailscale0" } oifname "ens19" ct state established,related accept
       # 出口節點之前轉：尾網之流出隧道（或退路主局域網）
       iifname "tailscale0" oifname { "connectify0", "ens18", "ens20" } accept
       iifname { "connectify0", "ens18", "ens20" } oifname "tailscale0" ct state established,related accept
-      # 次尾網之底層：隧之封包經 ens18 或 ens20 而出
-      iifname "veth-wan" oifname { "ens18", "ens20" } accept
-      iifname { "ens18", "ens20" } oifname "veth-wan" ct state established,related accept
     '';
     allowedTCPPorts = [ 22 80 53 6080 ];
     allowedUDPPorts = [ 53 67 ];
@@ -173,123 +168,6 @@ in
     '';
   };
 
-  # ── 次尾網：出口節點為一路「廣域網」卡 ──────────────────────
-  # 手機熱點不過其 VPN，故不能逕以手機為卡；改於本機開第二 tailscaled，繫於出口節點。
-  # 命名空間隔之，主機路由不動；veth-wan 現於主機，speedify 若認為適配器，其流即由出口節點而出。
-  systemd.services.bondi-tsx-netns = {
-    description = "netns + veth for the exit-node WAN adapter";
-    wantedBy = [ "multi-user.target" ];
-    before = [ "tailscaled-x.service" ];
-    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
-    path = [ pkgs.iproute2 pkgs.procps pkgs.iptables ];
-    script = ''
-      # 每次皆拆而重建：反覆開關易留半壞之對，拆淨最簡
-      ip link del veth-wan 2>/dev/null || true
-      ip netns del tsx 2>/dev/null || true
-      ip netns add tsx
-      ip link add veth-wan type veth peer name veth-tsx
-      ip link set veth-tsx netns tsx
-      ip addr replace 10.99.0.1/30 dev veth-wan
-      # MTU 須從隧道（1280）：1500 之封包入 tailscale-x 即沒，speedify 之連線因而盡廢
-      ip link set veth-wan mtu 1280
-      ip link set veth-wan up
-      ip -n tsx addr replace 10.99.0.2/30 dev veth-tsx
-      ip -n tsx link set veth-tsx mtu 1280
-      ip -n tsx link set veth-tsx up
-      ip -n tsx link set lo up
-      # 起初之路與名問：namespace 先經 veth 出主機，方能達 control plane 而登入
-      ip -n tsx route replace default via 10.99.0.1
-      # 尾網之表 52 亦含 10.99.0.0/30（指入隧道），回程因而失；使本段先歸主表
-      ip -n tsx rule add to 10.99.0.0/30 table main priority 100 2>/dev/null || true
-      mkdir -p /etc/netns/tsx
-      printf 'nameserver 192.168.86.1\n' > /etc/netns/tsx/resolv.conf
-      ip netns exec tsx sysctl -qw net.ipv4.ip_forward=1
-      ip netns exec tsx sysctl -qw net.ipv6.conf.all.forwarding=1
-      # namespace 之起初出路（control/DERP 之需）：主機為其偽裝出 ens18；隧成後自走隧道
-      iptables -t nat -C POSTROUTING -s 10.99.0.0/30 -o ens18 -j MASQUERADE 2>/dev/null ||
-        iptables -t nat -A POSTROUTING -s 10.99.0.0/30 -o ens18 -j MASQUERADE
-      # 出 veth-wan 者、或源自其址者，皆入 namespace（主表不動）
-      ip rule add oif veth-wan table 100 2>/dev/null || true
-      ip rule add from 10.99.0.1 table 100 2>/dev/null || true
-      # speedify 連線時以 policy rule 奪主表之預設（connectify0）；自 namespace 來之封包須免之，
-      # 否則隧之底層流量入 connectify0 而成環。標記而歸主表。
-      iptables -t mangle -C PREROUTING -i veth-wan -j MARK --set-mark 0x1337 2>/dev/null ||
-        iptables -t mangle -A PREROUTING -i veth-wan -j MARK --set-mark 0x1337
-      ip rule add fwmark 0x1337 table main priority 900 2>/dev/null || true
-      ip route replace default via 10.99.0.2 dev veth-wan table 100
-      # 主表亦置低優先（metric 高）之預設路：speedify 賴此認其為廣域網，否則標為 Ignored
-      ip route replace default via 10.99.0.2 dev veth-wan metric 1000
-    '';
-    postStop = ''
-      iptables -t nat -D POSTROUTING -s 10.99.0.0/30 -o ens18 -j MASQUERADE 2>/dev/null || true
-      ip rule del oif veth-wan table 100 2>/dev/null || true
-      ip rule del fwmark 0x1337 table main priority 900 2>/dev/null || true
-      iptables -t mangle -D PREROUTING -i veth-wan -j MARK --set-mark 0x1337 2>/dev/null || true
-      ip rule del from 10.99.0.1 table 100 2>/dev/null || true
-      ip route flush table 100 2>/dev/null || true
-      ip route del default via 10.99.0.2 dev veth-wan metric 1000 2>/dev/null || true
-      ip netns del tsx 2>/dev/null || true
-    '';
-  };
-
-  systemd.services.tailscaled-x = {
-    description = "tailscaled bound to the exit node, inside netns tsx";
-    after = [ "bondi-tsx-netns.service" "network-online.target" ];
-    requires = [ "bondi-tsx-netns.service" ];
-    partOf = [ "bondi-tsx-netns.service" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = {
-      Type = "simple";
-      Restart = "always";
-      RestartSec = 5;
-      NetworkNamespacePath = "/run/netns/tsx";
-      RuntimeDirectory = "tailscale-x";
-    };
-    script = ''
-      exec ${pkgs.tailscale}/bin/tailscaled --tun=tailscale-x --port=41642 \
-        --socket=/run/tailscale-x/tailscaled.sock --statedir=/var/lib/tailscale-x
-    '';
-  };
-
-  systemd.services.bondi-tsx-up = {
-    description = "join tailnet on the exit-node adapter";
-    after = [ "tailscaled-x.service" ];
-    requires = [ "tailscaled-x.service" ];
-    partOf = [ "bondi-tsx-netns.service" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; TimeoutStartSec = 150; };
-    path = [ pkgs.iproute2 pkgs.tailscale pkgs.coreutils ];
-    script = ''
-      for i in $(seq 1 20); do [ -S /run/tailscale-x/tailscaled.sock ] && break; sleep 1; done
-      timeout 90 ip netns exec tsx tailscale --socket=/run/tailscale-x/tailscaled.sock up \
-        --auth-key=file:/var/lib/bondi/ts-authkey-x \
-        --hostname=bondi-x \
-        --exit-node=${tsExitNode} \
-        --exit-node-allow-lan-access=false \
-        --netfilter-mode=off \
-        --accept-routes=false --accept-dns=false --ssh=false
-    '';
-  };
-
-  systemd.services.bondi-tsx-nat = {
-    description = "masquerade veth traffic onto the exit-node tunnel";
-    after = [ "bondi-tsx-up.service" ];
-    requires = [ "bondi-tsx-up.service" ];
-    partOf = [ "bondi-tsx-netns.service" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; };
-    path = [ pkgs.iproute2 pkgs.iptables pkgs.coreutils ];
-    script = ''
-      for i in $(seq 1 45); do ip -n tsx link show tailscale-x >/dev/null 2>&1 && break; sleep 2; done
-      ip netns exec tsx iptables -t nat -C POSTROUTING -s 10.99.0.0/30 -o tailscale-x -j MASQUERADE 2>/dev/null ||
-        ip netns exec tsx iptables -t nat -A POSTROUTING -s 10.99.0.0/30 -o tailscale-x -j MASQUERADE
-      ip netns exec tsx iptables -C FORWARD -i veth-tsx -j ACCEPT 2>/dev/null ||
-        ip netns exec tsx iptables -A FORWARD -i veth-tsx -j ACCEPT
-      ip netns exec tsx iptables -C FORWARD -o veth-tsx -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null ||
-        ip netns exec tsx iptables -A FORWARD -o veth-tsx -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
-    '';
-  };
-
   # ── 戶籍與名問：pi-hole 居 podman（宿網模），司 DHCP 及 DNS ────
   virtualisation.oci-containers.backend = "podman";
   virtualisation.oci-containers.containers.pihole = {
@@ -317,7 +195,6 @@ in
   systemd.tmpfiles.rules = [
     "d /var/lib/bondi 0700 root root -"
     "d /var/lib/bondi/pihole 0755 root root -"
-    "d /var/lib/tailscale-x 0700 root root -"
     "f /var/lib/bondi/pihole.env 0600 root root - FTLCONF_webserver_api_password=bondi-first-login"
     "f /var/lib/bondi/vnc-password 0600 root root - bondi-first-login"
     # UI 之內建服務硬指 /usr/share/speedifyui（files/ 供其網頁，logs/ 須可寫）
@@ -380,43 +257,6 @@ in
     script = ''
       ${pkgs.python3Packages.websockify}/bin/websockify --web ${pkgs.novnc}/share/webapps/novnc 127.0.0.1:6080 localhost:5901
     '';
-  };
-
-  # speedify 重連時重寫 ip rule，吾等之例外規則常被掃去；此守每三十秒復之
-  systemd.services.bondi-tsx-ruleguard = {
-    description = "keep the exit-node routing exceptions alive across speedify reconnects";
-    serviceConfig = { Type = "oneshot"; };
-    path = [ pkgs.iproute2 pkgs.gnugrep pkgs.coreutils ];
-    script = ''
-      ip rule show | grep -q "iif veth-wan lookup main" || ip rule add iif veth-wan table main priority 890
-      ip rule show | grep -q "fwmark 0x1337 lookup main" || ip rule add fwmark 0x1337 table main priority 900
-      iptables -t nat -C POSTROUTING -s 10.99.0.0/30 -o ens20 -j MASQUERADE 2>/dev/null ||
-        iptables -t nat -A POSTROUTING -s 10.99.0.0/30 -o ens20 -j MASQUERADE
-      # 次尾網之底層專用表 101：speedify 之表 52 奪路於預設，隧之底層因而入 connectify0 而沒
-      GW=$(ip -4 route show default dev ens20 2>/dev/null | awk '{print $3; exit}')
-      DEV=ens20
-      if [ -z "$GW" ]; then
-        GW=$(ip -4 route show default dev ens18 2>/dev/null | awk '{print $3; exit}')
-        DEV=ens18
-      fi
-      if [ -n "$GW" ]; then
-        ip route replace default via "$GW" dev "$DEV" table 101
-        ip rule show | grep -q "iif veth-wan lookup 101" || ip rule add iif veth-wan table 101 priority 880
-      fi
-      # ns 之內：隧若不通，則撤其奪路之則（否則底層入死隧而不可復）；通則還之
-      if ip netns list 2>/dev/null | grep -qw tsx; then
-        HEALTHY=$(ip netns exec tsx tailscale --socket=/run/tailscale-x/tailscaled.sock status 2>/dev/null | grep -c "active; exit node")
-        if [ "$HEALTHY" = "0" ]; then
-          ip -n tsx rule del from all lookup 52 2>/dev/null || true
-        else
-          ip -n tsx rule show | grep -q "lookup 52" || ip -n tsx rule add from all lookup 52 priority 5270 2>/dev/null || true
-        fi
-      fi
-    '';
-  };
-  systemd.timers.bondi-tsx-ruleguard = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = { OnBootSec = "30s"; OnUnitActiveSec = "30s"; };
   };
 
   # 遠座外達：唯 tailnet 之 HTTPS，徑為 /novnc（websockify 只聽迴環）

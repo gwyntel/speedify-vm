@@ -48,30 +48,6 @@ nixos-rebuild switch --rollback                            # 回前一版
 
 speedify 未連時，段流依預設路由經 ens18 偽裝出主局域網（分段不失聯）。
 
-## Exit-node WAN adapter (second tailscale)
-
-A second `tailscaled` runs inside network namespace `tsx`, bound to an exit node
-(`tsExitNode` in hosts/bondi.nix, default pixel-8a). Its veth peer `veth-wan`
-lives in the host namespace and is presented to Speedify as an ordinary WAN
-adapter, so Speedify can bond "exit-node tunnel" alongside the physical links.
-
-Moving parts, all in hosts/bondi.nix:
-
-- `bondi-tsx-netns` — recreates netns + veth each start; MTU 1280 (must match the
-  tunnel, else Speedify's transport dies); marks packets arriving from the
-  namespace with 0x1337 and routes them via the main table so Speedify's
-  default-route capture cannot swallow the tunnel's own underlay traffic.
-- `tailscaled-x` — second daemon, `--socket=/run/tailscale-x/tailscaled.sock`,
-  state in /var/lib/tailscale-x, netns `tsx`.
-- `bondi-tsx-up` — joins the tailnet as `bondi-x` with `--exit-node=<tsExitNode>`,
-  `--accept-dns=false` (the namespace shares /etc with the host) and
-  `--netfilter-mode=off` (its firewall drops forwarded traffic).
-- `bondi-tsx-nat` — masquerades 10.99.0.0/30 onto `tailscale-x` inside the ns.
-- `/var/lib/bondi/ts-authkey-x` — preauthorized key for `bondi-x` (not in git).
-
-Verification: `curl --interface veth-wan https://ifconfig.me` must return the
-exit node's egress address, not the household WAN address.
-
 ## Phone USB tether
 
 The Pixel passes through to VM 110 with `qm set 110 --usb0 host=18d1:4eeb` (vendor:product).
@@ -87,5 +63,4 @@ The household LAN (192.168.86.0/24, `ens18`) is management only and must never b
 bonded upstream. It is excluded in Speedify with
 `speedify_cli adapter priority ens18 never`, and its default route carries metric 1000
 so the dedicated T-Mobile port (`ens20`, vmbr101, pve `eno1`, metric 100) wins whenever
-it has a lease. Bonded WANs are therefore: `ens20` (T-Mobile gateway), `ens27u1`
-(phone USB tether), and `veth-wan` (exit-node tunnel).
+it has a lease. Bonded WANs are therefore `ens20` (T-Mobile gateway) and `ens27u1` (phone USB tether).
