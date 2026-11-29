@@ -187,6 +187,10 @@ in
       ip -n tsx addr replace 10.99.0.2/30 dev veth-tsx
       ip -n tsx link set veth-tsx up
       ip -n tsx link set lo up
+      # 起初之路與名問：namespace 先經 veth 出主機，方能達 control plane 而登入
+      ip -n tsx route replace default via 10.99.0.1
+      mkdir -p /etc/netns/tsx
+      printf 'nameserver 192.168.86.1\n' > /etc/netns/tsx/resolv.conf
       ip netns exec tsx sysctl -qw net.ipv4.ip_forward=1
       ip netns exec tsx sysctl -qw net.ipv6.conf.all.forwarding=1
       # namespace 之起初出路（control/DERP 之需）：主機為其偽裝出 ens18；隧成後自走隧道
