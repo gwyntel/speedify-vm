@@ -72,7 +72,7 @@ in
         matchConfig.Name = "ens20";
         networkConfig.DHCP = "yes";
         # 不納 v6 之 RA：v6 不由 TMO 直出而越速網
-        ipv6AcceptRA = false;
+        IPv6AcceptRA = false;
         dhcpV4Config = {
           UseRoutes = true;
           RouteMetric = 100;
