@@ -34,6 +34,8 @@ stdenv.mkDerivation {
     runHook preInstall
     mkdir -p $out/share $out/bin
     cp -r usr/share/* $out/share/
+    # 只用 webkit60 之殼；webkit40 與官方更新器無用，且其舊依賴不可補，故去之
+    rm -f $out/share/speedifyui/speedify_ui_webkit40 $out/share/speedifyui/speedify_updater
     makeWrapper $out/share/speedifyui/speedify_ui_webkit60 $out/bin/speedifyui \
       --set WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS 1 \
       --set WEBKIT_DISABLE_COMPOSITING_MODE 1 \
