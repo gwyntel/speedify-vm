@@ -165,7 +165,8 @@
   virtualisation.oci-containers.backend = "podman";
   virtualisation.oci-containers.containers.pihole = {
     image = "docker.io/pihole/pihole:2026.11.0";
-    extraOptions = [ "--network=host" "--cap-add=NET_ADMIN" ];
+    # NET_RAW：dnsmasq 之要（DHCP 原始插座等）；NET_ADMIN：DHCP 之要
+    extraOptions = [ "--network=host" "--cap-add=NET_ADMIN" "--cap-add=NET_RAW" ];
     environment = {
       TZ = "America/Los_Angeles";
       FTLCONF_dns_upstreams = "100.100.100.100;9.9.9.1;149.112.112.112";  # 尾網 DNS 居首
