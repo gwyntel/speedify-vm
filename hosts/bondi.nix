@@ -203,6 +203,11 @@ in
       # 出 veth-wan 者、或源自其址者，皆入 namespace（主表不動）
       ip rule add oif veth-wan table 100 2>/dev/null || true
       ip rule add from 10.99.0.1 table 100 2>/dev/null || true
+      # speedify 連線時以 policy rule 奪主表之預設（connectify0）；自 namespace 來之封包須免之，
+      # 否則隧之底層流量入 connectify0 而成環。標記而歸主表。
+      iptables -t mangle -C PREROUTING -i veth-wan -j MARK --set-mark 0x1337 2>/dev/null ||
+        iptables -t mangle -A PREROUTING -i veth-wan -j MARK --set-mark 0x1337
+      ip rule add fwmark 0x1337 table main priority 900 2>/dev/null || true
       ip route replace default via 10.99.0.2 dev veth-wan table 100
       # 主表亦置低優先（metric 高）之預設路：speedify 賴此認其為廣域網，否則標為 Ignored
       ip route replace default via 10.99.0.2 dev veth-wan metric 1000
@@ -210,6 +215,8 @@ in
     postStop = ''
       iptables -t nat -D POSTROUTING -s 10.99.0.0/30 -o ens18 -j MASQUERADE 2>/dev/null || true
       ip rule del oif veth-wan table 100 2>/dev/null || true
+      ip rule del fwmark 0x1337 table main priority 900 2>/dev/null || true
+      iptables -t mangle -D PREROUTING -i veth-wan -j MARK --set-mark 0x1337 2>/dev/null || true
       ip rule del from 10.99.0.1 table 100 2>/dev/null || true
       ip route flush table 100 2>/dev/null || true
       ip route del default via 10.99.0.2 dev veth-wan metric 1000 2>/dev/null || true
