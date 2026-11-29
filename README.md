@@ -1,27 +1,49 @@
 # bondi — Speedify 併網關（NixOS VM，pve）
 
 NixOS VM（ID 110）於 prod pve。雙上行（T-Mobile F5688W 有線＋手機 USB 繫繩）經 Speedify 客戶端
-bond 入 `speedify0`；專埠段 `192.168.87.0/24` 由 pi-hole 供 DHCP/DNS；兼為 Tailscale 子網路由與
+bond 入 `connectify0`；專埠段 `192.168.87.0/24` 由 pi-hole 供 DHCP/DNS；兼為 Tailscale 子網路由與
 出口節點；noVNC 遠座；`system.autoUpgrade` 日新而可回。
 
 ```
-網卡     VM 名    橋       用途
-net0     ens18    vmbr0    治理 192.168.86.210/24（gw .86.1）
-net1     ens19    vmbr9    段 192.168.87.1/24（enp4s0 專埠）
-net2     ens20    vmbr101  TMO 上行（eno1，F5688W LAN，DHCP 僅取址）
-usb      usb*/enx* —        手機繫繩（qm --usb0 直通，DHCP 僅取址）
+網卡     VM 名    橋       pve 埠   用途
+net0     ens18    vmbr0    enp5s0   治理 192.168.86.210/24（gw .86.1）— 不為上行
+net1     ens19    vmbr9    enp4s0   段 192.168.87.1/24 + fd00:87::1/64
+net2     ens20    vmbr101  enp3s0   TMO 上行（F5688W LAN，metric 100）
+net3     ens21    vmbr102  eno1     備用上行（metric 200；未接線則自默）
+usb0     ens27u1  —        —        手機繫繩（driver 匹配，metric 2048）
 ```
+
+隧道介面實名 **`connectify0`**（非 `speedify0`）。bond 池 = `ens20` + `ens27u1`。
+
+## 對外之徑（惟 tailnet）
+
+```
+https://bondi.nebulosa-bass.ts.net/admin/login      pi-hole（根徑）
+https://bondi.nebulosa-bass.ts.net/novnc/vnc.html  noVNC（/novnc 掛徑）
+https://bondi.nebulosa-bass.ts.net:8443/vnc.html   noVNC（別埠之根）
+```
+
+`tailscale serve` 會剝去所掛之前綴，故 pi-hole 掛於根（其網頁本在 `/admin`），noVNC 另占 8443。
+websockify 只聽迴圈；tailnet 之外不可達。
 
 ## 建置與部署
 
 ```bash
-# 建映像（任一有 nix 之機）
-nix build .#qcow2 -o result
-# pve 上匯入
+nix build .#qcow2 -o result                     # 任一有 nix 之機（映像須在有 /dev/kvm 或可交叉建之處）
 qm importdisk 110 result/nixos.qcow2 local-lvm
 qm set 110 --virtio0 local-lvm:vm-110-disk-0 --boot order=virtio0
 qm start 110
 ```
+
+日常改動（flake 即規格）：
+
+```bash
+git commit -am "…" && git push
+ssh root@192.168.86.210 'cd /tmp/svm && git pull && nixos-rebuild switch --flake .'
+```
+
+不可用 `github:` 參照重建：store 內之 flake 唯讀，會報
+`cannot write modified lock file`。故以可寫之 clone（`/tmp/svm`）為之。
 
 ## 機密（皆不入 git，居 /var/lib/bondi/）
 
@@ -31,22 +53,44 @@ qm start 110
 | `vnc-password` | noVNC 之 VNC 口令（明文，root 600） | 已置預設，宜改 |
 | `ts-authkey` | Tailscale 授權鑰（preauthorized） | 運行時寫入 |
 
-改口令後：`systemctl restart bondi-vnc-passwd bondi-xvnc`（VNC）、
-`virtualisation-oci-containers-pihole` 重啟（pi-hole）。
+改口令後：`systemctl restart bondi-xvnc`（VNC）、`systemctl restart podman-pihole`（pi-hole）。
 
 ## 常用
 
 ```bash
-speedify_cli state; speedify_cli show adapters; speedify_cli stats 3
-speedify_cli adapters priority <id> backup        # 手機僅作備援
-tailscale status
-nixos-rebuild switch --flake github:gwyntel/speedify-vm   # 手動更新
-nixos-rebuild switch --rollback                            # 回前一版
+speedify_cli state; speedify_cli stats 3
+speedify_cli adapter priority <ifname> always|secondary|backup|never
+tailscale status; tailscale serve status
+nixos-rebuild switch --flake .        # 見上：於 /tmp/svm 內
+nixos-rebuild switch --rollback       # 回前一版
 ```
 
-## 段之退路
+`adapter priority` 取介面**名**，非數字 id；介面狀態無列表動作，惟日誌可稽：
+`/var/log/speedify/speedify_*.log_0` 內 `Net[<if>` 為分類、`Added connection` 為成鏈、
+`set_failing` 為死路。
 
-speedify 未連時，段流依預設路由經 ens18 偽裝出主局域網（分段不失聯）。
+## DNS 與 DHCP
+
+- 上游：Quad9 **ECS 濾**（`9.9.9.11`, `149.112.112.11`），惟 v4——本機無 v6 出網。
+- 段之 DHCP 池 `192.168.87.100–200`，閘與 DNS 皆 `192.168.87.1`；v6 授 `fd00:87::1`（本地）。
+- 條件轉發尾網名：`server=/nebulosa-bass.ts.net/100.100.100.100`（MagicDNS 不可作主上游）。
+- DHCP 只司於段：`no-dhcp-interface=ens18`、`=ens20`（否則宿網之求亦至）。
+
+## IPv6 之策
+
+Speedify 客戶端不載 v6（其日誌自云 `IPv6 is not enabled`）。故 v6 **止於本地**：
+上行皆 `IPv6AcceptRA=false`、無 v6 預設路由、無 NAT66、上游惟 v4；段之 ULA 僅供本地
+v6 DNS。不以他路繞行隧道。
+
+## WAN policy
+
+The household LAN (192.168.86.0/24, `ens18`) is management only and must never be a
+bonded upstream. It is excluded in Speedify with
+`speedify_cli adapter priority ens18 never`, and its default route carries metric 1000
+so the dedicated T-Mobile port (`ens20`, vmbr101, pve `enp3s0`, metric 100) wins whenever
+it has a lease. Bonded WANs are therefore `ens20` (T-Mobile gateway) and `ens27u1`
+(phone USB tether); `ens21` (vmbr102, pve `eno1`, metric 200) stands ready and bonds
+automatically once a cable gives it a gateway.
 
 ## Phone USB tether
 
@@ -57,10 +101,36 @@ steals the default route but still exposes a gateway — without one Speedify ma
 adapter `Ignored` instead of bonding it. Bound traffic check:
 `curl --interface ens27u1 https://ifconfig.me` must return the phone's cellular address.
 
-## WAN policy
+## 段之退路
 
-The household LAN (192.168.86.0/24, `ens18`) is management only and must never be a
-bonded upstream. It is excluded in Speedify with
-`speedify_cli adapter priority ens18 never`, and its default route carries metric 1000
-so the dedicated T-Mobile port (`ens20`, vmbr101, pve `eno1`, metric 100) wins whenever
-it has a lease. Bonded WANs are therefore `ens20` (T-Mobile gateway) and `ens27u1` (phone USB tether).
+speedify 未連時，段流依預設路由經 ens18 偽裝出主局域網（分段不失聯）。
+
+## 驗收（每次改動皆重證）
+
+```bash
+# 1) 併網以計數為憑，非以 state
+for i in ens20 ens27u1 ens18; do echo "$i $(cat /sys/class/net/$i/statistics/tx_bytes)"; done
+curl -s -o /dev/null 'https://speed.cloudflare.com/__down?bytes=20000000'
+#   下載前後各取一次；bond 之兩路皆須有非微之增量，ens18 不得過數百位元組
+
+# 2) 段之客（於 pve 建暫用 netns，測畢即拆）
+ip link add tsprobe0 type veth peer name tsprobe1; ip link set tsprobe1 master vmbr9 up
+ip netns add probe; ip link set tsprobe0 netns probe
+ip -n probe addr add 192.168.87.240/24 dev tsprobe0; ip -n probe link set tsprobe0 up
+ip -n probe route add default via 192.168.87.1
+ip netns exec probe curl -s -4 https://ifconfig.me     # 出於隧道
+ip netns exec probe getent hosts honcho.nebulosa-bass.ts.net
+ip netns del probe; ip link del tsprobe1
+
+# 3) 三段服務
+curl -s -o /dev/null -w '%{http_code}\n' https://bondi.nebulosa-bass.ts.net/admin/login
+curl -s -o /dev/null -w '%{http_code}\n' https://bondi.nebulosa-bass.ts.net:8443/vnc.html
+dig +short @127.0.0.1 doubleclick.net        # 0.0.0.0
+```
+
+拔一路則失包不逾二；無人值守重啟後須復至 `CONNECTED` 而 DHCP、DNS、noVNC 俱在。
+
+## 已棄
+
+曾以 Tailscale 出口節點為額外 WAN（netns + 第二 tailscaled + veth）：可通惟僅為備，
+20 MB 之傳中僅載 2.5 KB，且隧道一斷則互鎖。2026-11-29 盡除之。
