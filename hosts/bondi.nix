@@ -79,6 +79,13 @@ in
         };
         linkConfig.RequiredForOnline = "no";
       };
+      # 備用廣域網（eno1 → vmbr102 → ens21）：今未接線，故無載波而自默；插線即成一路
+      "45-aux-wan" = {
+        matchConfig.Name = "ens21";
+        networkConfig = { DHCP = "yes"; IPv6AcceptRA = false; };
+        dhcpV4Config = { UseRoutes = true; RouteMetric = 200; UseDNS = false; };
+        linkConfig.RequiredForOnline = "no";
+      };
       # 手機繫繩：熱插拔，隨插隨用
       "40-tether" = {
         matchConfig.Driver = "rndis_host cdc_ether cdc_ncm ipheth";
@@ -126,6 +133,9 @@ in
         iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens18 -j MASQUERADE
       iptables -t nat -C POSTROUTING -s 192.168.87.0/24 -o ens20 -j MASQUERADE 2>/dev/null ||
         iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens20 -j MASQUERADE
+      # 新口亦為廣域網之出口（未接線則無用，接則自效）
+      iptables -t nat -C POSTROUTING -s 192.168.87.0/24 -o ens21 -j MASQUERADE 2>/dev/null ||
+        iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o ens21 -j MASQUERADE
       # v6 不出網：speedify 之客戶端不載 v6，故段之 v6 止於本機，不設 NAT66
       # 出口節點：speedify 失效時，尾網之流亦經主局域網偽裝
       iptables -t nat -C POSTROUTING -s 100.64.0.0/10 -o ens18 -j MASQUERADE 2>/dev/null ||
@@ -139,11 +149,11 @@ in
   networking.firewall = {
     trustedInterfaces = [ "tailscale0" ];
     extraForwardRules = ''
-      iifname "ens19" oifname { "connectify0", "ens18", "ens20", "tailscale0" } accept
-      iifname { "connectify0", "ens18", "ens20", "tailscale0" } oifname "ens19" ct state established,related accept
+      iifname "ens19" oifname { "connectify0", "ens18", "ens20", "ens21", "tailscale0" } accept
+      iifname { "connectify0", "ens18", "ens20", "ens21", "tailscale0" } oifname "ens19" ct state established,related accept
       # 出口節點之前轉：尾網之流出隧道（或退路主局域網），亦及於段
-      iifname "tailscale0" oifname { "connectify0", "ens18", "ens20", "ens19" } accept
-      iifname { "connectify0", "ens18", "ens20", "ens19" } oifname "tailscale0" ct state established,related accept
+      iifname "tailscale0" oifname { "connectify0", "ens18", "ens20", "ens21", "ens19" } accept
+      iifname { "connectify0", "ens18", "ens20", "ens21", "ens19" } oifname "tailscale0" ct state established,related accept
     '';
     allowedTCPPorts = [ 22 80 53 6080 ];
     allowedUDPPorts = [ 53 67 547 ];
