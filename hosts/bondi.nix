@@ -263,10 +263,10 @@ in
     '';
   };
 
-  # 遠座外達：唯 tailnet 之 HTTPS，徑為 /novnc（websockify 只聽迴環）
+  # 遠座外達：唯 tailnet 之 HTTPS，徑為 /novnc（websockify 只聽迴環）及 /admin（pi-hole 之戶籍）
   systemd.services.bondi-tailserve = {
-    description = "publish noVNC on the tailnet at /novnc";
-    after = [ "tailscaled.service" "bondi-novnc.service" ];
+    description = "publish noVNC at /novnc and pi-hole at /admin on the tailnet";
+    after = [ "tailscaled.service" "bondi-novnc.service" "podman-pihole.service" ];
     requires = [ "bondi-novnc.service" ];
     wants = [ "tailscaled.service" ];
     wantedBy = [ "multi-user.target" ];
@@ -275,6 +275,7 @@ in
     script = ''
       for i in $(seq 1 30); do [ -S /run/tailscale/tailscaled.sock ] && break; sleep 2; done
       tailscale serve --bg --https=443 --set-path=/novnc http://127.0.0.1:6080
+      tailscale serve --bg --https=443 --set-path=/admin http://127.0.0.1:80
     '';
   };
 
