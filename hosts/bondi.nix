@@ -112,7 +112,8 @@ in
   # ── 段之偽裝與轉發；MSS 收束以合隧道之 MTU ──────────────────
   networking.nat = {
     enable = true;
-    externalInterface = "speedify0";
+    # speedify 之隧道介面實名 connectify0；舊作 speedify0，則段無從偽裝出網
+    externalInterface = "connectify0";
     internalInterfaces = [ "ens19" "tailscale0" ];   # 段與尾網之流皆出隧道
     internalIPs = [ "192.168.87.0/24" ];
     extraCommands = ''
