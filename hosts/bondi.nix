@@ -169,7 +169,7 @@
     extraOptions = [ "--network=host" "--cap-add=NET_ADMIN" "--cap-add=NET_RAW" ];
     environment = {
       TZ = "America/Los_Angeles";
-      FTLCONF_dns_upstreams = "100.100.100.100;9.9.9.1;149.112.112.112";  # 尾網 DNS 居首
+      FTLCONF_dns_upstreams = "100.100.100.100;192.168.86.1;9.9.9.1";  # 尾網 DNS 居首，家關次之（公網 53 多被阻）
       FTLCONF_dns_listeningMode = "ALL";
       FTLCONF_dhcp_active = "true";
       FTLCONF_dhcp_start = "192.168.87.100";
