@@ -125,7 +125,7 @@ in
   };
 
   networking.firewall = {
-    trustedInterfaces = [ "tailscale0" ];
+    trustedInterfaces = [ "tailscale0" "veth-wan" ];
     extraForwardRules = ''
       iifname "ens19" oifname { "speedify0", "tailscale0", "ens18" } accept
       iifname { "speedify0", "tailscale0", "ens18" } oifname "ens19" ct state established,related accept
