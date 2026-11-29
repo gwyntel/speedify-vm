@@ -54,11 +54,11 @@ in
       timeout = 30;
     };
     networks = {
-      # 治理：靜態 .210，通主局域網
+      # 治理：靜態 .210，通主局域網；metric 高，故專用之廣域網（TMO 埠）有路時讓之
       "10-mgmt" = {
         matchConfig.Name = "ens18";
         address = [ "192.168.86.210/24" ];
-        routes = [{ Destination = "0.0.0.0/0"; Gateway = "192.168.86.1"; }];
+        routes = [{ Destination = "0.0.0.0/0"; Gateway = "192.168.86.1"; Metric = 1000; }];
         networkConfig.DHCP = "no";
         dns = [ "192.168.86.1" ];
       };
@@ -74,7 +74,7 @@ in
         networkConfig.DHCP = "yes";
         dhcpV4Config = {
           UseRoutes = true;
-          RouteMetric = 4096;
+          RouteMetric = 100;
           UseDNS = false;
         };
         linkConfig.RequiredForOnline = "no";

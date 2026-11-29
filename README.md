@@ -80,3 +80,12 @@ It appears as a `cdc_ncm` interface (`ens27u1`), matched declaratively by driver
 steals the default route but still exposes a gateway — without one Speedify marks an
 adapter `Ignored` instead of bonding it. Bound traffic check:
 `curl --interface ens27u1 https://ifconfig.me` must return the phone's cellular address.
+
+## WAN policy
+
+The household LAN (192.168.86.0/24, `ens18`) is management only and must never be a
+bonded upstream. It is excluded in Speedify with
+`speedify_cli adapter priority ens18 never`, and its default route carries metric 1000
+so the dedicated T-Mobile port (`ens20`, vmbr101, pve `eno1`, metric 100) wins whenever
+it has a lease. Bonded WANs are therefore: `ens20` (T-Mobile gateway), `ens27u1`
+(phone USB tether), and `veth-wan` (exit-node tunnel).
