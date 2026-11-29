@@ -131,9 +131,9 @@ in
     extraForwardRules = ''
       iifname "ens19" oifname { "connectify0", "ens18", "ens20", "tailscale0" } accept
       iifname { "connectify0", "ens18", "ens20", "tailscale0" } oifname "ens19" ct state established,related accept
-      # 出口節點之前轉：尾網之流出隧道（或退路主局域網）
-      iifname "tailscale0" oifname { "connectify0", "ens18", "ens20" } accept
-      iifname { "connectify0", "ens18", "ens20" } oifname "tailscale0" ct state established,related accept
+      # 出口節點之前轉：尾網之流出隧道（或退路主局域網），亦及於段
+      iifname "tailscale0" oifname { "connectify0", "ens18", "ens20", "ens19" } accept
+      iifname { "connectify0", "ens18", "ens20", "ens19" } oifname "tailscale0" ct state established,related accept
     '';
     allowedTCPPorts = [ 22 80 53 6080 ];
     allowedUDPPorts = [ 53 67 ];
