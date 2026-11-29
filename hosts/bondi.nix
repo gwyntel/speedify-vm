@@ -82,8 +82,11 @@ in
       "40-tether" = {
         matchConfig.Driver = "rndis_host cdc_ether cdc_ncm ipheth";
         networkConfig.DHCP = "yes";
+        # 須取路（含閘）：speedify 無閘則標之為 Ignored 而不以為廣域網；
+        # metric 高，故不奪 ens18 之預設
         dhcpV4Config = {
-          UseRoutes = false;
+          UseRoutes = true;
+          RouteMetric = 2048;
           UseDNS = false;
         };
         linkConfig.RequiredForOnline = "no";
