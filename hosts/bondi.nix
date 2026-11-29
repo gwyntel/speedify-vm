@@ -238,7 +238,6 @@ in
     };
     script = ''
       exec ${pkgs.tailscale}/bin/tailscaled --tun=tailscale-x --port=41642 \
-        --netfilter-mode=off \
         --socket=/run/tailscale-x/tailscaled.sock --statedir=/var/lib/tailscale-x
     '';
   };
@@ -248,7 +247,7 @@ in
     after = [ "tailscaled-x.service" ];
     requires = [ "tailscaled-x.service" ];
     wantedBy = [ "multi-user.target" ];
-    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; };
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; TimeoutStartSec = 150; };
     path = [ pkgs.iproute2 pkgs.tailscale pkgs.coreutils ];
     script = ''
       for i in $(seq 1 20); do [ -S /run/tailscale-x/tailscaled.sock ] && break; sleep 1; done
@@ -257,6 +256,7 @@ in
         --hostname=bondi-x \
         --exit-node=${tsExitNode} \
         --exit-node-allow-lan-access=false \
+        --netfilter-mode=off \
         --accept-routes=false --accept-dns=false --ssh=false
     '';
   };
