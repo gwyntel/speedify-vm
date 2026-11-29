@@ -4,6 +4,8 @@
 { config, pkgs, lib, ... }:
 let
   speedifyui = pkgs.callPackage ../packages/speedifyui.nix { };
+  # 出口節點：用 pixel-8a（安卓，cellular 為他路）；kreature 為 iOS 而未供出口
+  tsExitNode = "100.98.248.46";
 in
 {
   system.stateVersion = "26.05";
@@ -164,6 +166,93 @@ in
     '';
   };
 
+  # ── 次尾網：出口節點為一路「廣域網」卡 ──────────────────────
+  # 手機熱點不過其 VPN，故不能逕以手機為卡；改於本機開第二 tailscaled，繫於出口節點。
+  # 命名空間隔之，主機路由不動；veth-wan 現於主機，speedify 若認為適配器，其流即由出口節點而出。
+  systemd.services.bondi-tsx-netns = {
+    description = "netns + veth for the exit-node WAN adapter";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "tailscaled-x.service" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+    path = [ pkgs.iproute2 pkgs.procps ];
+    script = ''
+      ip netns add tsx 2>/dev/null || true
+      ip link show veth-wan >/dev/null 2>&1 || ip link add veth-wan type veth peer name veth-tsx
+      ip link show veth-tsx >/dev/null 2>&1 && ip link set veth-tsx netns tsx 2>/dev/null || true
+      ip addr replace 10.99.0.1/30 dev veth-wan
+      ip link set veth-wan up
+      ip -n tsx addr replace 10.99.0.2/30 dev veth-tsx
+      ip -n tsx link set veth-tsx up
+      ip -n tsx link set lo up
+      ip netns exec tsx sysctl -qw net.ipv4.ip_forward=1
+      ip netns exec tsx sysctl -qw net.ipv6.conf.all.forwarding=1
+      # 出 veth-wan 者、或源自其址者，皆入 namespace（主表不動）
+      ip rule add oif veth-wan table 100 2>/dev/null || true
+      ip rule add from 10.99.0.1 table 100 2>/dev/null || true
+      ip route replace default via 10.99.0.2 dev veth-wan table 100
+    '';
+    postStop = ''
+      ip rule del oif veth-wan table 100 2>/dev/null || true
+      ip rule del from 10.99.0.1 table 100 2>/dev/null || true
+      ip route flush table 100 2>/dev/null || true
+      ip netns del tsx 2>/dev/null || true
+    '';
+  };
+
+  systemd.services.tailscaled-x = {
+    description = "tailscaled bound to the exit node, inside netns tsx";
+    after = [ "bondi-tsx-netns.service" "network-online.target" ];
+    requires = [ "bondi-tsx-netns.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "simple";
+      Restart = "always";
+      RestartSec = 5;
+      NetworkNamespacePath = "/run/netns/tsx";
+      RuntimeDirectory = "tailscale-x";
+    };
+    script = ''
+      exec ${pkgs.tailscale}/bin/tailscaled --tun=tailscale-x --port=41642 \
+        --socket=/run/tailscale-x/tailscaled.sock --statedir=/var/lib/tailscale-x
+    '';
+  };
+
+  systemd.services.bondi-tsx-up = {
+    description = "join tailnet on the exit-node adapter";
+    after = [ "tailscaled-x.service" ];
+    requires = [ "tailscaled-x.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; };
+    path = [ pkgs.iproute2 pkgs.tailscale pkgs.coreutils ];
+    script = ''
+      for i in $(seq 1 30); do [ -S /run/tailscale-x/tailscaled.sock ] && break; sleep 1; done
+      ip netns exec tsx tailscale --socket=/run/tailscale-x/tailscaled.sock up \
+        --auth-key=file:/var/lib/bondi/ts-authkey-x \
+        --hostname=bondi-x \
+        --exit-node=${tsExitNode} \
+        --exit-node-allow-lan-access=false \
+        --accept-routes=false --accept-dns=false --ssh=false
+    '';
+  };
+
+  systemd.services.bondi-tsx-nat = {
+    description = "masquerade veth traffic onto the exit-node tunnel";
+    after = [ "bondi-tsx-up.service" ];
+    requires = [ "bondi-tsx-up.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; };
+    path = [ pkgs.iproute2 pkgs.iptables pkgs.coreutils ];
+    script = ''
+      for i in $(seq 1 45); do ip -n tsx link show tailscale-x >/dev/null 2>&1 && break; sleep 2; done
+      ip netns exec tsx iptables -t nat -C POSTROUTING -s 10.99.0.0/30 -o tailscale-x -j MASQUERADE 2>/dev/null ||
+        ip netns exec tsx iptables -t nat -A POSTROUTING -s 10.99.0.0/30 -o tailscale-x -j MASQUERADE
+      ip netns exec tsx iptables -C FORWARD -i veth-tsx -j ACCEPT 2>/dev/null ||
+        ip netns exec tsx iptables -A FORWARD -i veth-tsx -j ACCEPT
+      ip netns exec tsx iptables -C FORWARD -o veth-tsx -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null ||
+        ip netns exec tsx iptables -A FORWARD -o veth-tsx -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+    '';
+  };
+
   # ── 戶籍與名問：pi-hole 居 podman（宿網模），司 DHCP 及 DNS ────
   virtualisation.oci-containers.backend = "podman";
   virtualisation.oci-containers.containers.pihole = {
@@ -191,6 +280,7 @@ in
   systemd.tmpfiles.rules = [
     "d /var/lib/bondi 0700 root root -"
     "d /var/lib/bondi/pihole 0755 root root -"
+    "d /var/lib/tailscale-x 0700 root root -"
     "f /var/lib/bondi/pihole.env 0600 root root - FTLCONF_webserver_api_password=bondi-first-login"
     "f /var/lib/bondi/vnc-password 0600 root root - bondi-first-login"
     # UI 之內建服務硬指 /usr/share/speedifyui（files/ 供其網頁，logs/ 須可寫）
