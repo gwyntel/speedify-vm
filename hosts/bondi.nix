@@ -189,6 +189,8 @@ in
         server=/nebulosa-bass.ts.net/100.100.100.100
         no-dhcp-interface=ens18
         dhcp-option=option:dns-server,192.168.87.1
+        dhcp-range=fd00:87::,ra-names,ra-stateless,64
+        no-dhcp-interface=ens20
         ra-param=ens19,600,0
       '';
       FTLCONF_dns_listeningMode = "ALL";
