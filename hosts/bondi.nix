@@ -291,6 +291,8 @@ in
       # 改掛根路徑：請求 /admin/... 原樣達 pi-hole；更專之路徑 /novnc 仍歸 websockify
       tailscale serve --bg --https=443 http://127.0.0.1:80
       tailscale serve --bg --https=443 --set-path=/novnc http://127.0.0.1:6080
+      # 根路徑已歸 pi-hole，故 noVNC 另占一埠，俾 /vnc.html 可直取
+      tailscale serve --bg --https=8443 http://127.0.0.1:6080
     '';
   };
 
