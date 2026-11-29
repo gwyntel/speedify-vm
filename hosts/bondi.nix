@@ -233,8 +233,9 @@
     requires = [ "bondi-xvnc.service" ];
     wantedBy = [ "multi-user.target" ];
     serviceConfig = { Type = "simple"; Restart = "always"; RestartSec = 5; };
+    # 此包之網頁根在 share/webapps/novnc，非 share/novnc
     script = ''
-      ${pkgs.python3Packages.websockify}/bin/websockify --web ${pkgs.novnc}/share/novnc 6080 localhost:5901
+      ${pkgs.python3Packages.websockify}/bin/websockify --web ${pkgs.novnc}/share/webapps/novnc 6080 localhost:5901
     '';
   };
 
