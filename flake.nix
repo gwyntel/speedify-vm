@@ -18,7 +18,7 @@
         lib = nixpkgs.lib;
         config = bondi.config;
         format = "qcow2";
-        diskSize = "10240M";
+        diskSize = "10240";
         partitionTableType = "legacy";
         installBootLoader = true;
         memSize = 2048;
