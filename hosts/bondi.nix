@@ -183,6 +183,8 @@ in
       FTLCONF_misc_dnsmasq_lines = "server=/nebulosa-bass.ts.net/100.100.100.100";
       FTLCONF_dns_listeningMode = "ALL";
       FTLCONF_dhcp_active = "true";
+      # 惟司於段；若不繫介面，則宿網之求亦至而告「no address range」之擾
+      FTLCONF_dhcp_interface = "ens19";
       FTLCONF_dhcp_start = "192.168.87.100";
       FTLCONF_dhcp_end = "192.168.87.200";
       FTLCONF_dhcp_router = "192.168.87.1";
