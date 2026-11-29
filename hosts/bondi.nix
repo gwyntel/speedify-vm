@@ -180,11 +180,11 @@ in
       TZ = "America/Los_Angeles";
       # 外名由家關；尾網名以條件轉發付之 MagicDNS
       FTLCONF_dns_upstreams = "192.168.86.1;9.9.9.1";
-      FTLCONF_misc_dnsmasq_lines = "server=/nebulosa-bass.ts.net/100.100.100.100";
+      # 尾網名歸 MagicDNS；宿網只供 DNS 而不供 DHCP（dnsmasq 之 no-dhcp-interface）
+      FTLCONF_misc_dnsmasq_lines = "server=/nebulosa-bass.ts.net/100.100.100.100\nno-dhcp-interface=ens18";
       FTLCONF_dns_listeningMode = "ALL";
       FTLCONF_dhcp_active = "true";
-      # 惟司於段；若不繫介面，則宿網之求亦至而告「no address range」之擾
-      FTLCONF_dhcp_interface = "ens19";
+      # 註：此版 FTL 無 dhcp.interface 之選，故以 dnsmasq 之 no-dhcp-interface 代之
       FTLCONF_dhcp_start = "192.168.87.100";
       FTLCONF_dhcp_end = "192.168.87.200";
       FTLCONF_dhcp_router = "192.168.87.1";
@@ -274,8 +274,10 @@ in
     path = [ pkgs.tailscale pkgs.coreutils ];
     script = ''
       for i in $(seq 1 30); do [ -S /run/tailscale/tailscaled.sock ] && break; sleep 2; done
+      # tailscale serve 會剝去所掛之前綴，故 pi-hole 不可掛於 /admin（其網頁本在 /admin）
+      # 改掛根路徑：請求 /admin/... 原樣達 pi-hole；更專之路徑 /novnc 仍歸 websockify
+      tailscale serve --bg --https=443 http://127.0.0.1:80
       tailscale serve --bg --https=443 --set-path=/novnc http://127.0.0.1:6080
-      tailscale serve --bg --https=443 --set-path=/admin http://127.0.0.1:80
     '';
   };
 
