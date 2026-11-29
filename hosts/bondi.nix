@@ -392,6 +392,17 @@ in
       ip rule show | grep -q "fwmark 0x1337 lookup main" || ip rule add fwmark 0x1337 table main priority 900
       iptables -t nat -C POSTROUTING -s 10.99.0.0/30 -o ens20 -j MASQUERADE 2>/dev/null ||
         iptables -t nat -A POSTROUTING -s 10.99.0.0/30 -o ens20 -j MASQUERADE
+      # 次尾網之底層專用表 101：speedify 之表 52 奪路於預設，隧之底層因而入 connectify0 而沒
+      GW=$(ip -4 route show default dev ens20 2>/dev/null | awk '{print $3; exit}')
+      DEV=ens20
+      if [ -z "$GW" ]; then
+        GW=$(ip -4 route show default dev ens18 2>/dev/null | awk '{print $3; exit}')
+        DEV=ens18
+      fi
+      if [ -n "$GW" ]; then
+        ip route replace default via "$GW" dev "$DEV" table 101
+        ip rule show | grep -q "iif veth-wan lookup 101" || ip rule add iif veth-wan table 101 priority 880
+      fi
     '';
   };
   systemd.timers.bondi-tsx-ruleguard = {
