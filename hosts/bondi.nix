@@ -193,9 +193,11 @@ in
     "d /var/lib/bondi/pihole 0755 root root -"
     "f /var/lib/bondi/pihole.env 0600 root root - FTLCONF_webserver_api_password=bondi-first-login"
     "f /var/lib/bondi/vnc-password 0600 root root - bondi-first-login"
-    # UI 之內建服務硬指 /usr/share/speedifyui，故立此徑
+    # UI 之內建服務硬指 /usr/share/speedifyui（files/ 供其網頁，logs/ 須可寫）
     "d /usr/share 0755 root root -"
-    "L+ /usr/share/speedifyui - - - - ${speedifyui}/share/speedifyui"
+    "d /usr/share/speedifyui 0755 root root -"
+    "d /usr/share/speedifyui/logs 0755 root root -"
+    "L+ /usr/share/speedifyui/files - - - - ${speedifyui}/share/speedifyui/files"
   ];
 
   # ── 遠座：Xvnc + fluxbox + websockify(noVNC)；GUI 後添 ──────
