@@ -403,6 +403,15 @@ in
         ip route replace default via "$GW" dev "$DEV" table 101
         ip rule show | grep -q "iif veth-wan lookup 101" || ip rule add iif veth-wan table 101 priority 880
       fi
+      # ns 之內：隧若不通，則撤其奪路之則（否則底層入死隧而不可復）；通則還之
+      if ip netns list 2>/dev/null | grep -qw tsx; then
+        HEALTHY=$(ip netns exec tsx tailscale --socket=/run/tailscale-x/tailscaled.sock status 2>/dev/null | grep -c "active; exit node")
+        if [ "$HEALTHY" = "0" ]; then
+          ip -n tsx rule del from all lookup 52 2>/dev/null || true
+        else
+          ip -n tsx rule show | grep -q "lookup 52" || ip -n tsx rule add from all lookup 52 priority 5270 2>/dev/null || true
+        fi
+      fi
     '';
   };
   systemd.timers.bondi-tsx-ruleguard = {
