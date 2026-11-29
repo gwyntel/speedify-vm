@@ -83,6 +83,13 @@
   };
 
   boot.kernelModules = [ "tun" "rndis_host" "cdc_ether" "cdc_ncm" "ipheth" ];
+  # 映像之始：initrd 須具 virtio 諸模，否則不見其根
+  boot.initrd.availableKernelModules = [
+    "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" "virtio_ring"
+    "ahci" "sd_mod" "sr_mod" "ehci_pci" "xhci_pci"
+    "usbhid" "usb_storage"
+    "rndis_host" "cdc_ether" "cdc_ncm" "ipheth"
+  ];
   boot.kernel.sysctl = {
     "net.ipv4.ip_forward" = 1;
     "net.ipv6.conf.all.forwarding" = 1;
