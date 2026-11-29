@@ -68,12 +68,13 @@ in
         address = [ "192.168.87.1/24" ];
         networkConfig.DHCP = "no";
       };
-      # TMO 上行：僅取址，路由盡歸 speedify
+      # TMO 上行：取址並取路（含閘），speedify 方認為一路廣域網；metric 高，不奪預設
       "30-tmo-wan" = {
         matchConfig.Name = "ens20";
         networkConfig.DHCP = "yes";
         dhcpV4Config = {
-          UseRoutes = false;
+          UseRoutes = true;
+          RouteMetric = 4096;
           UseDNS = false;
         };
         linkConfig.RequiredForOnline = "no";
