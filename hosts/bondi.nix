@@ -177,7 +177,7 @@ in
     wantedBy = [ "multi-user.target" ];
     before = [ "tailscaled-x.service" ];
     serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
-    path = [ pkgs.iproute2 pkgs.procps ];
+    path = [ pkgs.iproute2 pkgs.procps pkgs.iptables ];
     script = ''
       ip netns add tsx 2>/dev/null || true
       ip link show veth-wan >/dev/null 2>&1 || ip link add veth-wan type veth peer name veth-tsx
