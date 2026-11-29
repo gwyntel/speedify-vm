@@ -238,6 +238,7 @@ in
     };
     script = ''
       exec ${pkgs.tailscale}/bin/tailscaled --tun=tailscale-x --port=41642 \
+        --netfilter-mode=off \
         --socket=/run/tailscale-x/tailscaled.sock --statedir=/var/lib/tailscale-x
     '';
   };
