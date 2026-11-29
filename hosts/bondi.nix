@@ -192,6 +192,8 @@ in
       ip -n tsx link set lo up
       # 起初之路與名問：namespace 先經 veth 出主機，方能達 control plane 而登入
       ip -n tsx route replace default via 10.99.0.1
+      # 尾網之表 52 亦含 10.99.0.0/30（指入隧道），回程因而失；使本段先歸主表
+      ip -n tsx rule add to 10.99.0.0/30 table main priority 100 2>/dev/null || true
       mkdir -p /etc/netns/tsx
       printf 'nameserver 192.168.86.1\n' > /etc/netns/tsx/resolv.conf
       ip netns exec tsx sysctl -qw net.ipv4.ip_forward=1
