@@ -186,8 +186,11 @@ in
       ip link add veth-wan type veth peer name veth-tsx
       ip link set veth-tsx netns tsx
       ip addr replace 10.99.0.1/30 dev veth-wan
+      # MTU 須從隧道（1280）：1500 之封包入 tailscale-x 即沒，speedify 之連線因而盡廢
+      ip link set veth-wan mtu 1280
       ip link set veth-wan up
       ip -n tsx addr replace 10.99.0.2/30 dev veth-tsx
+      ip -n tsx link set veth-tsx mtu 1280
       ip -n tsx link set veth-tsx up
       ip -n tsx link set lo up
       # 起初之路與名問：namespace 先經 veth 出主機，方能達 control plane 而登入
