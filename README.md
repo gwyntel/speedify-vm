@@ -109,6 +109,24 @@ server=//100.100.100.100                        短名（honcho、agent 等）
 段之客可達尾網：`-i ens19 -o tailscale0 accept` 及 `-s 192.168.87.0/24 -o tailscale0 MASQUERADE`
 （故尾網所見者為 bondi 之址，非客之址）。
 
+## 宿網達尾網（無 tailscale 之客）
+
+bondi 亦可為宿網之門，使無 tailscale 之機得達 `100.64.0.0/10`：
+
+```bash
+# bondi：宿網之流偽裝於 tailscale0（尾網不識 192.168.86.0/24）
+iptables -t nat -A POSTROUTING -s 192.168.86.0/24 -o tailscale0 -j MASQUERADE
+# 客機（macOS）：以 bondi 為 100.64.0.0/10 之閘
+sudo route -n add -net 100.64.0.0/10 192.168.86.210
+```
+
+客之 DNS 若指 192.168.86.210，兼得尾網之名。已驗：自 pve `vmbr0` 之暫用 netns
+（192.168.86.240，閘為 bondi）ping 100.91.249.128 與 100.121.214.107 皆 2/2，
+`getent hosts honcho` 得 100.91.249.128。
+
+註：本機防火牆為 iptables，`-P FORWARD ACCEPT`；`extraForwardRules` 之作（nft 語法）
+並未生效，勿以之改轉發。許 LAN 通行者乃 `ts-forward` 之 `-o tailscale0 -j ACCEPT`。
+
 ## IPv6 之策
 
 Speedify 客戶端不載 v6（其日誌自云 `IPv6 is not enabled`）。故 v6 **止於本地**：
