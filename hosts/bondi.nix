@@ -127,6 +127,9 @@ in
     internalIPs = [ "192.168.87.0/24" ];
     extraCommands = ''
       # 註：-C 而後 -A，免防火牆重啟而疊加同則
+      # 宿網之客出尾網，偽裝為 bondi 之尾網址（尾網不識 192.168.86.0/24）
+      iptables -t nat -C POSTROUTING -s 192.168.86.0/24 -o tailscale0 -j MASQUERADE 2>/dev/null ||
+        iptables -t nat -A POSTROUTING -s 192.168.86.0/24 -o tailscale0 -j MASQUERADE
       iptables -t nat -C POSTROUTING -s 192.168.87.0/24 -o tailscale0 -j MASQUERADE 2>/dev/null ||
         iptables -t nat -A POSTROUTING -s 192.168.87.0/24 -o tailscale0 -j MASQUERADE
       iptables -t nat -C POSTROUTING -s 192.168.87.0/24 -o ens18 -j MASQUERADE 2>/dev/null ||
@@ -149,6 +152,9 @@ in
   networking.firewall = {
     trustedInterfaces = [ "tailscale0" ];
     extraForwardRules = ''
+      # 宿網之客（無 tailscale 者）亦得達尾網：ens18 → tailscale0
+      iifname "ens18" oifname "tailscale0" accept
+      iifname "tailscale0" oifname "ens18" ct state established,related accept
       iifname "ens19" oifname { "connectify0", "ens18", "ens20", "ens21", "tailscale0" } accept
       iifname { "connectify0", "ens18", "ens20", "ens21", "tailscale0" } oifname "ens19" ct state established,related accept
       # 出口節點之前轉：尾網之流出隧道（或退路主局域網），亦及於段
