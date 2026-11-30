@@ -76,6 +76,19 @@ nixos-rebuild switch --rollback       # 回前一版
 - 條件轉發尾網名：`server=/nebulosa-bass.ts.net/100.100.100.100`（MagicDNS 不可作主上游）。
 - DHCP 只司於段：`no-dhcp-interface=ens18`、`=ens20`（否則宿網之求亦至）。
 
+## 白名單（Safeway / eBay）
+
+`bondi-pihole-allow` 每次開機以 `pihole --allow-wild` 立白名單（regex 允許，含一切子域）：
+
+```
+safeway.com  albertsons.com  albertsonscompanies.com  ebay.com  ebaycdn.net
+cookielaw.org  onetrust.com          # 後二者為 Safeway 站之 OneTrust 同意層，缺則搜尋無果
+safeway.sc.omtrdc.net                # 精確；Safeway 之 Adobe 主機，非 safeway.com 之下
+```
+
+gravity 之表（StevenBlack）本封 `adn.ebay.com` 與 `cdn.cookielaw.org`，故 eBay 頁與 Safeway
+搜尋皆廢；白名單既立，二者俱通。驗：`dig @127.0.0.1 adn.ebay.com` 不復為 0.0.0.0。
+
 ## IPv6 之策
 
 Speedify 客戶端不載 v6（其日誌自云 `IPv6 is not enabled`）。故 v6 **止於本地**：
