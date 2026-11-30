@@ -242,23 +242,23 @@ in
     autoStart = true;
   };
 
-  # 白名單：Safeway 一族及 eBay（含一切子域）；另及其必要之第三方（OneTrust 之同意層）
-  # 註：--allow-wild 即寫 regex (^\.|^)domain$ 之允許，重加則報「已存在」而無害
-  systemd.services.bondi-pihole-allow = {
-    description = "allow Safeway and eBay domains in pi-hole";
-    after = [ "podman-pihole.service" ];
-    requires = [ "podman-pihole.service" ];
+  # 速網之「繞行」：域名不經隧道而直出上行；safeway 一族及 eBay，與 Gwyn 之例同（x 與 *.x 並列）
+  systemd.services.bondi-speedify-bypass = {
+    description = "add Speedify streaming-bypass domains";
+    after = [ "speedify.service" ];
+    wants = [ "speedify.service" ];
     wantedBy = [ "multi-user.target" ];
-    path = with pkgs; [ podman coreutils bash ];
+    path = with pkgs; [ speedify coreutils bash ];
     serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; };
     script = ''
-      for i in $(seq 1 40); do podman exec pihole pihole-FTL --config >/dev/null 2>&1 && break; sleep 2; done
-      allow() { podman exec pihole pihole --allow-wild -q "$@" --comment "bondi: allow" >/dev/null 2>&1 || true; }
-      allow safeway.com albertsons.com albertsonscompanies.com
-      allow ebay.com ebaycdn.net
-      allow cookielaw.org onetrust.com
-      # Safeway 之 Adobe 遙測主機（非 safeway.com 之下，故另列）
-      podman exec pihole pihole allow -q safeway.sc.omtrdc.net --comment "bondi: allow" >/dev/null 2>&1 || true
+      for i in $(seq 1 40); do speedify_cli state >/dev/null 2>&1 && break; sleep 2; done
+      add() { speedify_cli streamingbypass domains add "$@" >/dev/null 2>&1 || true; }
+      add safeway.com '*.safeway.com'
+      add albertsons.com '*.albertsons.com'
+      add albertsonscompanies.com '*.albertsonscompanies.com'
+      add ebay.com '*.ebay.com'
+      add ebaycdn.net
+      add safeway.sc.omtrdc.net
     '';
   };
 
