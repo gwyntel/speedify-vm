@@ -242,9 +242,11 @@ in
     autoStart = true;
   };
 
-  # 速網之「繞行」：域名不經隧道而直出上行；safeway 一族及 eBay，與 Gwyn 之例同（x 與 *.x 並列）
+  # 速網之「繞行」：域名不經隧道而直出上行（銀行、政府、串流；YouTube 除外）
+  # 註：內建之服務（Netflix、Wells Fargo 等）以 service "<名>" on 啟之；其域由速網自維
+  # 註：無內建者（Alliant、El Dorado、政府）則以 streamingbypass domains add 逐條加之
   systemd.services.bondi-speedify-bypass = {
-    description = "add Speedify streaming-bypass domains";
+    description = "enable Speedify streaming-bypass services and domains";
     after = [ "speedify.service" ];
     wants = [ "speedify.service" ];
     wantedBy = [ "multi-user.target" ];
@@ -252,13 +254,34 @@ in
     serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; };
     script = ''
       for i in $(seq 1 40); do speedify_cli state >/dev/null 2>&1 && break; sleep 2; done
+      svc()  { speedify_cli streamingbypass service "$1" on  >/dev/null 2>&1 || true; }
+      unset_svc() { speedify_cli streamingbypass service "$1" off >/dev/null 2>&1 || true; }
+      # 金融（速網內建）
+      svc "Wells Fargo"; svc "Robinhood"; svc "Capital One"; svc "Intuit"
+      # 串流（速網內建），YouTube 二者除外
+      for s in "Netflix" "HBO" "Hulu" "Peacock" "Peacock TV" "Showtime" "Tubi" "Hotstar" \
+               "FuboTV" "Paramount Plus" "Disney+" "Apple TV" "BBC" "Amazon" \
+               "Cox Contour TV" "Spectrum TV & Mobile"; do svc "$s"; done
+      unset_svc "YouTube"; unset_svc "Youtube TV"
       add() { speedify_cli streamingbypass domains add "$@" >/dev/null 2>&1 || true; }
-      add safeway.com '*.safeway.com'
-      add albertsons.com '*.albertsons.com'
-      add albertsonscompanies.com '*.albertsonscompanies.com'
-      add ebay.com '*.ebay.com'
-      add ebaycdn.net
-      add safeway.sc.omtrdc.net
+      # 金融（無內建者及其餘產權域）
+      add alliantcreditunion.org '*.alliantcreditunion.org' alliantcreditunion.com '*.alliantcreditunion.com' alliantcu.org '*.alliantcu.org'
+      add eldoradosavings.com '*.eldoradosavings.com' eldoradosavingsbank.com '*.eldoradosavingsbank.com'
+      add wf.com '*.wf.com' wellsfargoadvisors.com '*.wellsfargoadvisors.com'
+      add capitaloneshopping.com '*.capitaloneshopping.com' capitaloneoffers.com '*.capitaloneoffers.com'
+      add capitalone360.com '*.capitalone360.com' capitalonebank.com '*.capitalonebank.com'
+      add creditkarma.com '*.creditkarma.com' mailchimp.com '*.mailchimp.com'
+      add robinhood.com '*.robinhood.com'
+      # 政府（加州與聯邦，凡 .gov）
+      add gov '*.gov' ca.gov '*.ca.gov' usps.com '*.usps.com'
+      # 串流（無內建者）
+      add spotify.com '*.spotify.com' scdn.co '*.scdn.co' twitch.tv '*.twitch.tv' ttvnw.net '*.ttvnw.net'
+      add crunchyroll.com '*.crunchyroll.com' starz.com '*.starz.com' discoveryplus.com '*.discoveryplus.com'
+      add pluto.tv '*.pluto.tv' sling.com '*.sling.com' philo.com '*.philo.com' tidal.com '*.tidal.com'
+      add pandora.com '*.pandora.com' primevideo.com '*.primevideo.com' max.com '*.max.com'
+      # 保留速網之遠端域監察（其自維之串流名單）
+      speedify_cli streamingbypass domains add safeway.com '*.safeway.com' albertsons.com '*.albertsons.com' >/dev/null 2>&1 || true
+      add ebay.com '*.ebay.com' ebaycdn.net safeway.sc.omtrdc.net
     '';
   };
 
