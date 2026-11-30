@@ -215,12 +215,14 @@ in
       TZ = "America/Los_Angeles";
       # 上游：Quad9 ECS 濾，惟 v4（v6 之轉發無路，故不列）
       FTLCONF_dns_upstreams = "9.9.9.11;149.112.112.11";
-      # 尾網名歸 MagicDNS；宿網只供 DNS 而不供 DHCP（dnsmasq 之 no-dhcp-interface）
+      # 尾網名歸 MagicDNS：全名以 server=/<域>/，短名以 server=//（無點之名）
+      # 宿網只供 DNS 而不供 DHCP（dnsmasq 之 no-dhcp-interface）
       # 段則以 DHCP 授本機為 DNS：v4 192.168.87.1（v6 由 FTL 之 [::] 自取本位址）
       # ra-param 之 lifetime 0：宣前綴而不宣預設路由（v6 惟本地，免客戶誤投）
       # 註：此值須為真換行；若作 \\n 字面，則 dnsmasq 視為一行而不解
       FTLCONF_misc_dnsmasq_lines = ''
         server=/nebulosa-bass.ts.net/100.100.100.100
+        server=//100.100.100.100
         no-dhcp-interface=ens18
         dhcp-option=option:dns-server,192.168.87.1
         dhcp-range=fd00:87::,ra-names,ra-stateless,64
