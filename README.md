@@ -78,26 +78,36 @@ nixos-rebuild switch --rollback       # 回前一版
 
 ## 繞行（速網之例，非 DNS）
 
-凡域名不宜經隧道者（bot 防護、地域校驗），以速網自帶之繞行除之，**非以 pi-hole**；
-pi-hole 之白名單只改阻擋，其流仍入隧道。
+凡域名不宜經隧道者，以速網自帶之繞行除之，**非以 pi-hole**；pi-hole 之白名單只改阻擋，其流仍入隧道。
 
 ```bash
+speedify_cli show streamingbypass                              # 服務名（內建，速網自維其域）
+speedify_cli streamingbypass service "Wells Fargo" on          # 註：非 "service enable <名>"（無效）
 speedify_cli streamingbypass domains add example.com '*.example.com'
-speedify_cli show streamingbypass          # 見 "domains" 一欄
 ```
 
-`bondi-speedify-bypass` 每次開機重立（增而不覆，GUI 所加者不沒）。今列：
+今策（`bondi-speedify-bypass` 每次開機重立）：
+
+- 金融：Wells Fargo、Robinhood、Capital One、Intuit（內建服務）；Alliant 與 El Dorado
+  無內建，故手加其域（`alliantcreditunion.org/.com`、`alliantcu.org`、`eldoradosavings.com`、
+  `eldoradosavingsbank.com`），並及 `wf.com`、`wellsfargoadvisors.com`、`capitaloneshopping.com` 等。
+- 政府：`gov`、`*.gov`（聯邦與州皆在其中，含 `ca.gov`）、`usps.com`。
+- 串流：內建諸家盡啟（Netflix、HBO、Hulu、Peacock、Showtime、Tubi、FuboTV、Paramount Plus、
+  Disney+、Apple TV、Amazon 等），**YouTube 與 Youtube TV 除外**；另手加 Spotify、Twitch、
+  Crunchyroll、Starz、Discovery+、Pluto、Sling、Philo、Tidal、Pandora、primevideo、max。
+- 啟服務則其域盡入 `domains`（今 360 條），此為常，非重複。
+
+## 尾網名問
+
+pi-hole 以 MagicDNS 答尾網名，不以之為主上游（其於外名返 NODATA，誤置之則外名俱廢）：
 
 ```
-safeway.com  *.safeway.com
-albertsons.com  *.albertsons.com
-albertsonscompanies.com  *.albertsonscompanies.com
-ebay.com  *.ebay.com
-ebaycdn.net
-safeway.sc.omtrdc.net
+server=/nebulosa-bass.ts.net/100.100.100.100   全名
+server=//100.100.100.100                        短名（honcho、agent 等）
 ```
 
-以 crt.sh 盡收其域，得千餘內部 QA 之名，不可用；故取本域與 `*.` 二者為度。
+段之客可達尾網：`-i ens19 -o tailscale0 accept` 及 `-s 192.168.87.0/24 -o tailscale0 MASQUERADE`
+（故尾網所見者為 bondi 之址，非客之址）。
 
 ## IPv6 之策
 
