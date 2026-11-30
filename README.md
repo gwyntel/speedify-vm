@@ -76,18 +76,28 @@ nixos-rebuild switch --rollback       # 回前一版
 - 條件轉發尾網名：`server=/nebulosa-bass.ts.net/100.100.100.100`（MagicDNS 不可作主上游）。
 - DHCP 只司於段：`no-dhcp-interface=ens18`、`=ens20`（否則宿網之求亦至）。
 
-## 白名單（Safeway / eBay）
+## 繞行（速網之例，非 DNS）
 
-`bondi-pihole-allow` 每次開機以 `pihole --allow-wild` 立白名單（regex 允許，含一切子域）：
+凡域名不宜經隧道者（bot 防護、地域校驗），以速網自帶之繞行除之，**非以 pi-hole**；
+pi-hole 之白名單只改阻擋，其流仍入隧道。
+
+```bash
+speedify_cli streamingbypass domains add example.com '*.example.com'
+speedify_cli show streamingbypass          # 見 "domains" 一欄
+```
+
+`bondi-speedify-bypass` 每次開機重立（增而不覆，GUI 所加者不沒）。今列：
 
 ```
-safeway.com  albertsons.com  albertsonscompanies.com  ebay.com  ebaycdn.net
-cookielaw.org  onetrust.com          # 後二者為 Safeway 站之 OneTrust 同意層，缺則搜尋無果
-safeway.sc.omtrdc.net                # 精確；Safeway 之 Adobe 主機，非 safeway.com 之下
+safeway.com  *.safeway.com
+albertsons.com  *.albertsons.com
+albertsonscompanies.com  *.albertsonscompanies.com
+ebay.com  *.ebay.com
+ebaycdn.net
+safeway.sc.omtrdc.net
 ```
 
-gravity 之表（StevenBlack）本封 `adn.ebay.com` 與 `cdn.cookielaw.org`，故 eBay 頁與 Safeway
-搜尋皆廢；白名單既立，二者俱通。驗：`dig @127.0.0.1 adn.ebay.com` 不復為 0.0.0.0。
+以 crt.sh 盡收其域，得千餘內部 QA 之名，不可用；故取本域與 `*.` 二者為度。
 
 ## IPv6 之策
 
