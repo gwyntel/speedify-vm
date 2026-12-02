@@ -266,10 +266,21 @@ in
       unset_svc() { speedify_cli streamingbypass service "$1" off >/dev/null 2>&1 || true; }
       # 金融（速網內建）
       svc "Wells Fargo"; svc "Robinhood"; svc "Capital One"; svc "Intuit"
-      # 串流（速網內建），YouTube 二者除外
+      svc "PayPal"; svc "Venmo"; svc "Stripe"
+      # 串流（速網內建），YouTube 二者除外；今唯 Prime 用，餘停
+      svc "Amazon"
+      # 通信：Wi-Fi 通話、RCS、語音信箱皆經本機而出
+      svc "VoLTE"; svc "RCS Messaging"; svc "Visual Voice Mail"
+      # 票務
+      svc "Ticketmaster"
+      # 模型網頁：Cloudflare 拒數據中心 IP；API 無礙
+      svc "ChatGPT"
+      # 其餘串流目錄、ISP 專屬、境外交付、車機投影與 VPN 無礙者，悉停
       for s in "Netflix" "HBO" "Hulu" "Peacock" "Peacock TV" "Showtime" "Tubi" "Hotstar" \
-               "FuboTV" "Paramount Plus" "Disney+" "Apple TV" "BBC" "Amazon" \
-               "Cox Contour TV" "Spectrum TV & Mobile"; do svc "$s"; done
+               "FuboTV" "Paramount Plus" "Disney+" "Apple TV" "BBC" "Cox Contour TV" \
+               "Spectrum TV & Mobile"; do unset_svc "$s"; done
+      for s in "Reliance Jio" "Starlink" "WhatsApp" "Apple Updates" "Microsoft Your Phone" \
+               "Android Auto" "Ubisoft Connect" "Ring"; do unset_svc "$s"; done
       unset_svc "YouTube"; unset_svc "Youtube TV"
       add() { speedify_cli streamingbypass domains add "$@" >/dev/null 2>&1 || true; }
       # 金融（無內建者及其餘產權域）
