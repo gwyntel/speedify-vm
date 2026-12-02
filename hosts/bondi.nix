@@ -287,11 +287,12 @@ in
       add crunchyroll.com '*.crunchyroll.com' starz.com '*.starz.com' discoveryplus.com '*.discoveryplus.com'
       add pluto.tv '*.pluto.tv' sling.com '*.sling.com' philo.com '*.philo.com' tidal.com '*.tidal.com'
       add pandora.com '*.pandora.com' primevideo.com '*.primevideo.com' max.com '*.max.com'
-      # 模型接口（長連串流，避多路換徑而斷）
-      add openrouter.ai '*.openrouter.ai' api.darkbloom.dev api.deepseek.com api.synthetic.new api.neuralwatt.com
       # 保留速網之遠端域監察（其自維之串流名單）
       speedify_cli streamingbypass domains add safeway.com '*.safeway.com' albertsons.com '*.albertsons.com' >/dev/null 2>&1 || true
       add ebay.com '*.ebay.com' ebaycdn.net safeway.sc.omtrdc.net
+      # 模型接口：長連 SSE，列高優串流而仍行隧道（勿入 bypass）
+      stream_add() { speedify_cli streaming domains add "$@" >/dev/null 2>&1 || true; }
+      stream_add openrouter.ai '*.openrouter.ai' api.darkbloom.dev api.deepseek.com api.synthetic.new api.neuralwatt.com
     '';
   };
 
