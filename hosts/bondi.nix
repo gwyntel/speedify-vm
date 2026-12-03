@@ -274,9 +274,7 @@ in
       # 票務
       svc "Ticketmaster"
       # 模型網頁：Cloudflare 拒數據中心 IP；API 無礙
-      # 丁未冬実測：其繞行本未成條（trafficrules 無 ChatGPT 項），chatgpt.com 之 egress 仍為速網 IP，Cloudflare 答 200
-      # 故停之，改列 streaming 單，俾 Codex 長連得冗餘與換道，不致隨無線腿斷而重置
-      unset_svc "ChatGPT"
+      svc "ChatGPT"
       # 其餘串流目錄、ISP 專屬、境外交付、車機投影與 VPN 無礙者，悉停
       for s in "Netflix" "HBO" "Hulu" "Peacock" "Peacock TV" "Showtime" "Tubi" "Hotstar" \
                "FuboTV" "Paramount Plus" "Disney+" "Apple TV" "BBC" "Cox Contour TV" \
@@ -412,8 +410,10 @@ in
   nix.gc = {
     automatic = true;
     dates = "weekly";
-    options = "--delete-older-than 30d";
+    options = "--delete-older-than 14d";
   };
+  # 去重之鏈：store 內同文者合為一 inode，免復有丁未冬 inode 盡之患
+  nix.settings.auto-optimise-store = true;
 
   # ── 入與治 ────────────────────────────────────────────────
   services.openssh = {
