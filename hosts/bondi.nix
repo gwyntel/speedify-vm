@@ -274,7 +274,9 @@ in
       # 票務
       svc "Ticketmaster"
       # 模型網頁：Cloudflare 拒數據中心 IP；API 無礙
-      svc "ChatGPT"
+      # 丁未冬実測：其繞行本未成條（trafficrules 無 ChatGPT 項），chatgpt.com 之 egress 仍為速網 IP，Cloudflare 答 200
+      # 故停之，改列 streaming 單，俾 Codex 長連得冗餘與換道，不致隨無線腿斷而重置
+      unset_svc "ChatGPT"
       # 其餘串流目錄、ISP 專屬、境外交付、車機投影與 VPN 無礙者，悉停
       for s in "Netflix" "HBO" "Hulu" "Peacock" "Peacock TV" "Showtime" "Tubi" "Hotstar" \
                "FuboTV" "Paramount Plus" "Disney+" "Apple TV" "BBC" "Cox Contour TV" \
@@ -304,6 +306,8 @@ in
       # 模型接口：長連 SSE，列高優串流而仍行隧道（勿入 bypass）
       stream_add() { speedify_cli streaming domains add "$@" >/dev/null 2>&1 || true; }
       stream_add openrouter.ai '*.openrouter.ai' api.darkbloom.dev api.deepseek.com api.synthetic.new api.neuralwatt.com
+      # Plexus 之 oai  provider（openai-codex OAuth）所出：backend-api 在 chatgpt.com，令牌換取在 auth.openai.com
+      stream_add chatgpt.com '*.chatgpt.com' auth.openai.com api.openai.com
     '';
   };
 
