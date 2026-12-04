@@ -298,6 +298,8 @@ in
       add crunchyroll.com '*.crunchyroll.com' starz.com '*.starz.com' discoveryplus.com '*.discoveryplus.com'
       add pluto.tv '*.pluto.tv' sling.com '*.sling.com' philo.com '*.philo.com' tidal.com '*.tidal.com'
       add pandora.com '*.pandora.com' primevideo.com '*.primevideo.com' max.com '*.max.com'
+      # 社群：Tumblr 之防械（Cloudflare）拒機房 IP，故繞行直出
+      add tumblr.com '*.tumblr.com'
       # 保留速網之遠端域監察（其自維之串流名單）
       speedify_cli streamingbypass domains add safeway.com '*.safeway.com' albertsons.com '*.albertsons.com' >/dev/null 2>&1 || true
       add ebay.com '*.ebay.com' ebaycdn.net safeway.sc.omtrdc.net
