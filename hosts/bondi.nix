@@ -102,6 +102,15 @@ in
         };
         linkConfig.RequiredForOnline = "no";
       };
+      # 對等之面：Speedify 之配對發現（mDNS）不察 ens18（蓋其列為 never 之廣域網而遭斥），
+      # 故於管理之局域網別立 macvlan 一面；同網而異介面，同儕乃得相見。取 DHCP 以免與
+      # Nest 之位池相觸；不用其路（UseRoutes=false），免奪預設。
+      "55-lanpeer" = {
+        matchConfig.Name = "lanpeer";
+        networkConfig = { DHCP = "yes"; IPv6AcceptRA = false; };
+        dhcpV4Config = { UseRoutes = false; UseDNS = false; };
+        linkConfig.RequiredForOnline = "no";
+      };
     };
   };
 
@@ -162,6 +171,20 @@ in
 
   networking.firewall = {
     trustedInterfaces = [ "tailscale0" ];
+    # 對等分享（Speedify host）：其需入 mDNS 5353/udp、9440/tcp 及 1024-65535 之 tcp/udp。
+    # 惟開於局域之面（lanpeer 與段），不涉廣域網；此乃 Linux 為 host 之要，官方明言之。
+    interfaces.lanpeer = {
+      allowedUDPPorts = [ 5353 ];
+      allowedTCPPorts = [ 9440 ];
+      allowedTCPPortRanges = [ { from = 1024; to = 65535; } ];
+      allowedUDPPortRanges = [ { from = 1024; to = 65535; } ];
+    };
+    interfaces.ens19 = {
+      allowedUDPPorts = [ 5353 ];
+      allowedTCPPorts = [ 9440 ];
+      allowedTCPPortRanges = [ { from = 1024; to = 65535; } ];
+      allowedUDPPortRanges = [ { from = 1024; to = 65535; } ];
+    };
     extraForwardRules = ''
       # 宿網之客（無 tailscale 者）亦得達尾網：ens18 → tailscale0
       iifname "ens18" oifname "tailscale0" accept
@@ -202,6 +225,22 @@ in
     script = ''
       for i in $(seq 1 60); do ip link show tailscale0 >/dev/null 2>&1 && break; sleep 2; done
       ${pkgs.iproute2}/bin/ip route replace 100.64.0.0/10 dev tailscale0
+    '';
+  };
+
+  # 對等之面：macvlan 於 ens18 之上；MAC 固定（本地管），DHCP 之約乃穩。
+  # 註：macvlan 與其父（ens18）互不相通，然同儕在局域網，故無礙；其亦為對等之網而
+  #     Speedify 之發現用之（ens18 為 never，故不與焉）。
+  systemd.services.bondi-lanpeer = {
+    description = "macvlan peer interface on the management LAN for Speedify Pair & Share";
+    after = [ "network.target" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 5; };
+    path = with pkgs; [ iproute2 ];
+    script = ''
+      ip link show lanpeer >/dev/null 2>&1 || \
+        ip link add link ens18 name lanpeer address 02:62:6f:6e:64:69 type macvlan mode bridge
+      ip link set lanpeer up
     '';
   };
 
@@ -319,6 +358,22 @@ in
       stream_add openrouter.ai '*.openrouter.ai' api.darkbloom.dev api.deepseek.com api.synthetic.new api.neuralwatt.com
       # Plexus 之 oai  provider（openai-codex OAuth）所出：backend-api 在 chatgpt.com，令牌換取在 auth.openai.com
       stream_add chatgpt.com '*.chatgpt.com' auth.openai.com api.openai.com
+    '';
+  };
+
+  # 對等分享之常：host/client 之二 toggle 於啟時重申（settings.txt 雖存，然以防萬一）
+  systemd.services.bondi-pairshare = {
+    description = "re-assert Speedify Pair & Share host/client toggles";
+    after = [ "speedify.service" ];
+    wants = [ "speedify.service" ];
+    wantedBy = [ "multi-user.target" ];
+    path = with pkgs; [ speedify coreutils bash ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; Restart = "on-failure"; RestartSec = 20; };
+    script = ''
+      for i in $(seq 1 40); do speedify_cli state >/dev/null 2>&1 && break; sleep 2; done
+      speedify_cli networksharing set host on >/dev/null 2>&1 || true
+      speedify_cli networksharing set client on >/dev/null 2>&1 || true
+      speedify_cli networksharing set alwaysOnDiscovery on >/dev/null 2>&1 || true
     '';
   };
 
