@@ -87,6 +87,9 @@ in
         linkConfig.RequiredForOnline = "no";
       };
       # 手機繫繩：熱插拔，隨插隨用
+      # 註：iPhone 初接惟列充電之構（config 1，僅 HID 一面）；ipheth 所合者乃其廠用
+      #     繫繩之面（config 4 之二面），而此面惟於「信此機」後方露。信後名曰
+      #     ens<槽>u<埠>c4i2（如 ens27u2c4i2），名隨插埠而易，故以 Driver 合之，不以名。
       "40-tether" = {
         matchConfig.Driver = "rndis_host cdc_ether cdc_ncm ipheth";
         networkConfig.DHCP = "yes";
@@ -114,6 +117,14 @@ in
     "net.ipv4.ip_forward" = 1;
     "net.ipv6.conf.all.forwarding" = 1;
   };
+
+  # ── 蘋機之信：usbmuxd 發「信此機」之問，無之則 iPhone 終守充電之構 ──
+  # 配對之籍存 /var/lib/lockdown；既信則繫繩自舉，不常倚此道，惟復信之時需之。
+  # 註：模組之 ExecStart 無 -f，usbmuxd 遂自去而他為常駐，systemd 以為其退；
+  #     故以 -f 覆之，使居前台而受治。不用 -s（--systemd）：其含 -z，無機則自退。
+  services.usbmuxd.enable = true;
+  systemd.services.usbmuxd.serviceConfig.ExecStart =
+    lib.mkForce "${pkgs.usbmuxd}/bin/usbmuxd -f -U usbmux -v";
 
   # ── 速網：nixpkgs 之客戶端（非路由版） ──────────────────────
   services.speedify.enable = true;
@@ -313,6 +324,9 @@ in
 
   # 私密與狀態之居
   systemd.tmpfiles.rules = [
+    # 蘋機之信籍：usbmuxd 以 usbmux 之戶而居，故其籍之權歸之（root 所立則不能讀寫）
+    "d /var/lib/lockdown 2775 usbmux usbmux -"
+    "Z /var/lib/lockdown - usbmux usbmux -"
     "d /var/lib/bondi 0700 root root -"
     "d /var/lib/bondi/pihole 0755 root root -"
     "f /var/lib/bondi/pihole.env 0600 root root - FTLCONF_webserver_api_password=bondi-first-login"
