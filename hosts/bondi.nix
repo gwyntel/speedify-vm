@@ -333,26 +333,36 @@ in
                "Android Auto" "Ubisoft Connect" "Ring"; do unset_svc "$s"; done
       unset_svc "YouTube"; unset_svc "Youtube TV"
       add() { speedify_cli streamingbypass domains add "$@" >/dev/null 2>&1 || true; }
+      # 註：速網自訂繞行域上限百條；溢則默然不納。故皆書頂域，去其 '*' 之複
+      # 註：域名之判以「後綴」為準，頂域已覆諸子域（如 tumblr.com 覆 assets.tumblr.com）
       # 金融（無內建者及其餘產權域）
-      add alliantcreditunion.org '*.alliantcreditunion.org' alliantcreditunion.com '*.alliantcreditunion.com' alliantcu.org '*.alliantcu.org'
-      add eldoradosavings.com '*.eldoradosavings.com' eldoradosavingsbank.com '*.eldoradosavingsbank.com'
-      add wf.com '*.wf.com' wellsfargoadvisors.com '*.wellsfargoadvisors.com'
-      add capitaloneshopping.com '*.capitaloneshopping.com' capitaloneoffers.com '*.capitaloneoffers.com'
-      add capitalone360.com '*.capitalone360.com' capitalonebank.com '*.capitalonebank.com'
-      add creditkarma.com '*.creditkarma.com' mailchimp.com '*.mailchimp.com'
-      add robinhood.com '*.robinhood.com'
+      add alliantcreditunion.org alliantcreditunion.com alliantcu.org
+      add eldoradosavings.com eldoradosavingsbank.com
+      add wf.com wellsfargoadvisors.com
+      add capitaloneshopping.com capitaloneoffers.com
+      add capitalone360.com capitalonebank.com
+      add creditkarma.com mailchimp.com
+      add robinhood.com
       # 政府（加州與聯邦，凡 .gov）
-      add gov '*.gov' ca.gov '*.ca.gov' usps.com '*.usps.com'
+      add gov ca.gov usps.com
       # 串流（無內建者）
-      add spotify.com '*.spotify.com' scdn.co '*.scdn.co' twitch.tv '*.twitch.tv' ttvnw.net '*.ttvnw.net'
-      add crunchyroll.com '*.crunchyroll.com' starz.com '*.starz.com' discoveryplus.com '*.discoveryplus.com'
-      add pluto.tv '*.pluto.tv' sling.com '*.sling.com' philo.com '*.philo.com' tidal.com '*.tidal.com'
-      add pandora.com '*.pandora.com' primevideo.com '*.primevideo.com' max.com '*.max.com'
+      add spotify.com scdn.co twitch.tv ttvnw.net
+      add crunchyroll.com starz.com discoveryplus.com
+      add pluto.tv sling.com philo.com tidal.com
+      add pandora.com primevideo.com max.com
       # 社群：Tumblr 之防械（Cloudflare）拒機房 IP，故繞行直出
-      add tumblr.com '*.tumblr.com'
+      add tumblr.com
+      # Tumblr 之產權他域（短鏈）及其 CSP 所許之第三方（廣告、量測、嵌入）
+      add tmblr.co tumblr.co tmblr.com
+      add wp.com scorecardresearch.com jsdelivr.net ampproject.org app.link
+      add pubmine.com criteo.com criteo.net vexowi.com amazon-adsystem.com
+      add 3lift.com moatads.com smartadserver.com sascdn.com doubleclick.net
+      add googlesyndication.com googletagservices.com parsely.com teads.tv pubmatic.com
+      add privacymanager.io rlcdn.com atmtd.com id5-sync.com optable.co
+      add dn0qt3r0xannq.cloudfront.net aditude.io kueezrtb.com spotifycdn.com
       # 保留速網之遠端域監察（其自維之串流名單）
-      speedify_cli streamingbypass domains add safeway.com '*.safeway.com' albertsons.com '*.albertsons.com' >/dev/null 2>&1 || true
-      add ebay.com '*.ebay.com' ebaycdn.net safeway.sc.omtrdc.net
+      speedify_cli streamingbypass domains add safeway.com albertsons.com albertsonscompanies.com >/dev/null 2>&1 || true
+      add ebay.com ebaycdn.net safeway.sc.omtrdc.net
       # 模型接口：長連 SSE，列高優串流而仍行隧道（勿入 bypass）
       stream_add() { speedify_cli streaming domains add "$@" >/dev/null 2>&1 || true; }
       stream_add openrouter.ai '*.openrouter.ai' api.darkbloom.dev api.deepseek.com api.synthetic.new api.neuralwatt.com
