@@ -368,6 +368,8 @@ in
       stream_add openrouter.ai '*.openrouter.ai' api.darkbloom.dev api.deepseek.com api.synthetic.new api.neuralwatt.com
       # Plexus 之 oai  provider（openai-codex OAuth）所出：backend-api 在 chatgpt.com，令牌換取在 auth.openai.com
       stream_add chatgpt.com '*.chatgpt.com' auth.openai.com api.openai.com
+      # Zoom 美國諸域（會議、網路研討會、政府版）：視訊之 UDP 媒體亦由此諸域解析，列高優串流而仍行隧道（勿入 bypass）
+      stream_add zoom.us '*.zoom.us' zoom.com '*.zoom.com' zoomgov.com '*.zoomgov.com'
     '';
   };
 
