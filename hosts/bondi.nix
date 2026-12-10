@@ -370,6 +370,8 @@ in
       stream_add chatgpt.com '*.chatgpt.com' auth.openai.com api.openai.com
       # Zoom 美國諸域（會議、網路研討會、政府版）：視訊之 UDP 媒體亦由此諸域解析，列高優串流而仍行隧道（勿入 bypass）
       stream_add zoom.us '*.zoom.us' zoom.com '*.zoom.com' zoomgov.com '*.zoomgov.com'
+      # 美利堅諸運營商之 Wi-Fi 通話（VoWiFi, ePDG over IPsec）：MCC 310 之 3GPP 域一 suffix 盡覆（T-Mobile、VZW、AT&T 及 US Mobile 二網），另補 VZW 與 AT&T 之異名
+      stream_add mcc310.pub.3gppnetwork.org wo.vzwwo.com epdg.epc.att.net vtc.epdg.att.ericsson.net cnc.epdg.att.ericsson.net
     '';
   };
 
