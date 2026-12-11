@@ -512,6 +512,8 @@ in
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOqRKSXyPy8JEIlyEPDIdQExv2COkPucnxw8gtAcldGR agent@gwyn.tel"
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJyUZX1LpBN1KQ9nYuEVRBB32vEhVIlTjVuO/t8Be0f7 ssh@gwyn.tel"
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDXNGwO+qpXUgKzMnhwW2SHnp2g87ui3mcC/XzRemjRk hatch"
+      # CW56 推論盒之燈:讀 Bondi 之狀,以定燈色(2026-12-10)
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILwNgZ8mpS0BV+PyVZkEgXFTMRF4lVJD2oqFjfjBcwoz blynclight@cw56-inference"
     ];
   };
   services.qemuGuest.enable = true;
