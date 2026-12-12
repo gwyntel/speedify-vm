@@ -368,7 +368,8 @@ in
       stream_add openrouter.ai '*.openrouter.ai' api.darkbloom.dev api.deepseek.com api.synthetic.new api.neuralwatt.com
       # Plexus 之 oai  provider（openai-codex OAuth）所出：backend-api 在 chatgpt.com，令牌換取在 auth.openai.com
       stream_add chatgpt.com '*.chatgpt.com' auth.openai.com api.openai.com
-      # Zoom 不列：家無用者；其普及或為速網自識之高優所覆（勿入 bypass）
+      # Zoom：Brandy（Rowan 之母）以之行家業，復列高優；三頂域 suffix 盡覆諸子域（勿入 bypass）
+      stream_add zoom.us zoom.com zoomgov.com
       # SimplePractice 遠距醫療（secure/video/account 皆其子域，apex 一 suffix 盡覆）：婆母之視訊訪談，列高優串流而仍行隧道
       stream_add simplepractice.com
       # 美利堅諸運營商之 Wi-Fi 通話（VoWiFi, ePDG over IPsec）：MCC 310 之 3GPP 域一 suffix 盡覆（T-Mobile、VZW 及 US Mobile 二網），另補 VZW 之異名（AT&T 家無用者，不列）
