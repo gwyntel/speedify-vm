@@ -369,7 +369,10 @@ in
       # Plexus 之 oai  provider（openai-codex OAuth）所出：backend-api 在 chatgpt.com，令牌換取在 auth.openai.com
       stream_add chatgpt.com '*.chatgpt.com' auth.openai.com api.openai.com
       # Zoom 美國諸域（會議、網路研討會、政府版）：視訊之 UDP 媒體亦由此諸域解析，列高優串流而仍行隧道（勿入 bypass）
-      stream_add zoom.us '*.zoom.us' zoom.com '*.zoom.com' zoomgov.com '*.zoomgov.com'
+      # suffix 匹配已覆其子域，故僅列 apex，不列萬用字（zoom.us 覆 *.zoom.us，餘同）
+      stream_add zoom.us zoom.com zoomgov.com
+      # SimplePractice 遠距醫療（secure/video/account 皆其子域，apex 一 suffix 盡覆）：婆母之視訊訪談，列高優串流而仍行隧道
+      stream_add simplepractice.com
       # 美利堅諸運營商之 Wi-Fi 通話（VoWiFi, ePDG over IPsec）：MCC 310 之 3GPP 域一 suffix 盡覆（T-Mobile、VZW 及 US Mobile 二網），另補 VZW 之異名（AT&T 家無用者，不列）
       stream_add mcc310.pub.3gppnetwork.org wo.vzwwo.com
     '';
