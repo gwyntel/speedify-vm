@@ -294,6 +294,8 @@ in
       FTLCONF_dhcp_end = "192.168.87.200";
       FTLCONF_dhcp_router = "192.168.87.1";
       FTLCONF_dns_domain_name = "home.arpa";
+      # 詢籍存六十日而止（FTL 之庫約長六兆/日，不治則無涯；鍵為 database.maxDBdays）
+      FTLCONF_database_maxDBdays = "60";
     };
     environmentFiles = [ "/var/lib/bondi/pihole.env" ];   # 口令居此，不入 git
     volumes = [ "/var/lib/bondi/pihole:/etc/pihole" ];
@@ -407,6 +409,8 @@ in
     "d /usr/share/speedifyui 0755 root root -"
     "d /usr/share/speedifyui/logs 0755 root root -"
     "L+ /usr/share/speedifyui/files - - - - ${speedifyui}/share/speedifyui/files"
+    # 速網日誌：自輪轉之名 _N 者也，十四日而清
+    "e /var/log/speedify - - - 14d"
   ];
 
   # ── 遠座：Xvnc + fluxbox + websockify(noVNC)；GUI 後添 ──────
@@ -502,6 +506,33 @@ in
   # 去重之鏈：store 內同文者合為一 inode，免復有丁未冬 inode 盡之患
   nix.settings.auto-optimise-store = true;
 
+  # 空界之備：存儲將滿而低於二吉，則自清其死
+  nix.settings.min-free = 2 * 1024 * 1024 * 1024;
+
+  # 世代之數亦當有涯：十四日之期不足限頻建之勢，故存其新者三十
+  systemd.services.bondi-nix-prune = {
+    description = "Keep the newest 30 system generations";
+    serviceConfig.Type = "oneshot";
+    path = [ pkgs.nix ];
+    script = "nix-env --delete-generations +30 -p /nix/var/nix/profiles/system";
+  };
+  systemd.timers.bondi-nix-prune = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnCalendar = "daily"; Persistent = true; RandomizedDelaySec = "1h"; };
+  };
+
+  # 鏡像之陳者：三十日無用則去（在用之容器所憑者不在此列）
+  systemd.services.bondi-podman-prune = {
+    description = "Prune podman images unused for 30 days";
+    serviceConfig.Type = "oneshot";
+    path = [ pkgs.podman ];
+    script = "podman image prune -a -f --filter until=720h";
+  };
+  systemd.timers.bondi-podman-prune = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnCalendar = "monthly"; Persistent = true; };
+  };
+
   # ── 入與治 ────────────────────────────────────────────────
   services.openssh = {
     enable = true;
@@ -520,7 +551,8 @@ in
   };
   services.qemuGuest.enable = true;
 
-  services.journald.extraConfig = "SystemMaxUse=500M";
+  # 誌有其涯：常開之機，勿使日記獨吞其盤（五百兆為總，單卷六十四兆而止）
+  services.journald.extraConfig = "SystemMaxUse=500M\nSystemMaxFileSize=64M";
 
   environment.systemPackages = with pkgs; [
     speedify
