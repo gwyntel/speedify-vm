@@ -374,6 +374,10 @@ in
       stream_add zoom.us zoom.com zoomgov.com
       # SimplePractice 遠距醫療（secure/video/account 皆其子域，apex 一 suffix 盡覆）：婆母之視訊訪談，列高優串流而仍行隧道
       stream_add simplepractice.com
+      # Doximity Dialer 視訊訪談：visit/dialer/ot/ta/dialer-api/dialer-wss-go 諸子域，apex 一 suffix 盡覆
+      # 影音經 100ms.live（prod-init/prod-us4/turn-us4），字型圖檔經 doxcdn.com、doximity-res.cloudinary.com — 皆仍行隧道，勿入 bypass
+      # 官冊另列 twilio.com、effectssdk.ai（虛擬背景），本家日誌未見其實用，暫不列
+      stream_add doximity.com doxcdn.com cloudinary.com 100ms.live
       # 美利堅諸運營商之 Wi-Fi 通話（VoWiFi, ePDG over IPsec）：MCC 310 之 3GPP 域一 suffix 盡覆（T-Mobile、VZW 及 US Mobile 二網），另補 VZW 之異名（AT&T 家無用者，不列）
       stream_add mcc310.pub.3gppnetwork.org wo.vzwwo.com
     '';
