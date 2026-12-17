@@ -362,6 +362,12 @@ in
       add googlesyndication.com googletagservices.com parsely.com teads.tv pubmatic.com
       add privacymanager.io rlcdn.com atmtd.com id5-sync.com optable.co
       add dn0qt3r0xannq.cloudfront.net aditude.io kueezrtb.com spotifycdn.com
+      # 社群：Reddit 亦拒機房 IP（HTTP 403），故繞行直出
+      # 實用諸域（按 pi-hole 日誌）：reddit.com（www、gql-fed、gql-realtime、e、alb）、
+      # redd.it（i、v、preview、external-preview）、redditstatic.com、
+      # redditmedia.com（styles、emoji）、redditspace.com（matrix）、
+      # reddit.map.fastly.net（含 dualstack）
+      add reddit.com redd.it redditstatic.com redditmedia.com redditspace.com reddit.map.fastly.net
       # 保留速網之遠端域監察（其自維之串流名單）
       speedify_cli streamingbypass domains add safeway.com albertsons.com albertsonscompanies.com >/dev/null 2>&1 || true
       add ebay.com ebaycdn.net safeway.sc.omtrdc.net
