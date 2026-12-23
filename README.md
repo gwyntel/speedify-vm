@@ -95,6 +95,10 @@ speedify_cli streamingbypass domains add example.com '*.example.com'
 - 串流：內建諸家盡啟（Netflix、HBO、Hulu、Peacock、Showtime、Tubi、FuboTV、Paramount Plus、
   Disney+、Apple TV、Amazon 等），**YouTube 與 Youtube TV 除外**；另手加 Spotify、Twitch、
   Crunchyroll、Starz、Discovery+、Pluto、Sling、Philo、Tidal、Pandora、primevideo、max。
+  YouTube 今以自訂域繞行：`youtube.com`、`googlevideo.com`、`ytimg.com`、`ggpht.com`、
+  `youtu.be`、`youtube-nocookie.com`、`youtube.googleapis.com`、`youtubei.googleapis.com`、
+  `yt3.googleusercontent.com`；內建 YouTube 服務旗雖同啟，其旗不生本地規則，故不恃之。
+  Youtube TV 仍停。
 - 啟服務則其域盡入 `domains`（今 360 條），此為常，非重複。
 
 ## 尾網名問

@@ -302,8 +302,9 @@ in
     autoStart = true;
   };
 
-  # 速網之「繞行」：域名不經隧道而直出上行（銀行、政府、串流；YouTube 除外）
+  # 速網之「繞行」：域名不經隧道而直出上行（銀行、政府、串流；YouTube 除外—今改以自訂域，見下）
   # 註：內建之服務（Netflix、Wells Fargo 等）以 service "<名>" on 啟之；其域由速網自維
+  # 註：YouTube 內建服務雖啟，實測不生本地所行之規；故另加其域，俾流量真出隧道
   # 註：無內建者（Alliant、El Dorado、政府）則以 streamingbypass domains add 逐條加之
   systemd.services.bondi-speedify-bypass = {
     description = "enable Speedify streaming-bypass services and domains";
@@ -320,6 +321,7 @@ in
       svc "Wells Fargo"; svc "Robinhood"; svc "Capital One"; svc "Intuit"
       svc "PayPal"; svc "Venmo"; svc "Stripe"
       # 串流（速網內建），YouTube 二者除外；今唯 Prime 用，餘停
+      # 註：YouTube 今啟其內建服務，惟所行之域仍由下自訂者實之；Youtube TV 仍停
       svc "Amazon"
       # 通信：Wi-Fi 通話、RCS、語音信箱皆經本機而出
       svc "VoLTE"; svc "RCS Messaging"; svc "Visual Voice Mail"
@@ -333,7 +335,8 @@ in
                "Spectrum TV & Mobile"; do unset_svc "$s"; done
       for s in "Reliance Jio" "Starlink" "WhatsApp" "Apple Updates" "Microsoft Your Phone" \
                "Android Auto" "Ubisoft Connect" "Ring"; do unset_svc "$s"; done
-      unset_svc "YouTube"; unset_svc "Youtube TV"
+      # 註：YouTube 之域手加；其內建服務之旗雖立，而 trafficrules 無繞行之則
+      svc "YouTube"; unset_svc "Youtube TV"
       add() { speedify_cli streamingbypass domains add "$@" >/dev/null 2>&1 || true; }
       # 註：速網自訂繞行域上限百條；溢則默然不納。故皆書頂域，去其 '*' 之複
       # 註：域名之判以「後綴」為準，頂域已覆諸子域（如 tumblr.com 覆 assets.tumblr.com）
@@ -352,6 +355,10 @@ in
       add crunchyroll.com starz.com discoveryplus.com
       add pluto.tv sling.com philo.com tidal.com
       add pandora.com primevideo.com max.com
+      # 影音：YouTube 之頁、短片、縮圖、影音與嵌入諸域；頂域 suffix 覆其子（如 rr*.googlevideo.com）
+      # 註：googleapis.com 過廣，故惟舉 youtube{,i}；googleusercontent 亦然，故惟舉 yt3
+      add youtube.com googlevideo.com ytimg.com ggpht.com youtu.be youtube-nocookie.com
+      add youtube.googleapis.com youtubei.googleapis.com yt3.googleusercontent.com
       # 社群：Tumblr 之防械（Cloudflare）拒機房 IP，故繞行直出
       add tumblr.com
       # Tumblr 之產權他域（短鏈）及其 CSP 所許之第三方（廣告、量測、嵌入）
